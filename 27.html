@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>第27章节：CI/CD流水线集成</title>
+    <style>
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body {
+            background: linear-gradient(135deg, #e8f4f8 0%, #d1e9f0 100%);
+            font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+            padding: 20px;
+        }
+        .double-border {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: #ffffff;
+            border: 2px solid #f1c40f;
+            border-radius: 24px;
+            box-shadow: 0 20px 30px -15px rgba(0,0,0,0.2), inset 0 1px 0 0 #fff8e0;
+            overflow: hidden;
+        }
+        .container {
+            display: grid;
+            grid-template-columns: 260px minmax(0, 1fr);
+            gap: 0;
+        }
+        .sidebar {
+            background: #fefcf5;
+            border-right: 2px solid #fdebb3;
+            padding: 24px 16px;
+        }
+        .sidebar h3 {
+            font-size: 1.4rem;
+            color: #b45f06;
+            border-left: 5px solid #f39c12;
+            padding-left: 15px;
+            margin-bottom: 25px;
+        }
+        .chapter-list {
+            list-style: none;
+        }
+        .chapter-list li {
+            margin-bottom: 6px;
+        }
+        .chapter-list a {
+            display: block;
+            padding: 8px 12px;
+            text-decoration: none;
+            color: #2c3e50;
+            border-radius: 12px;
+            transition: all 0.2s;
+            font-weight: 500;
+        }
+        .chapter-list a:hover {
+            background: #fdebd0;
+            transform: translateX(3px);
+        }
+        .chapter-list .active {
+            background: #3b82f6;
+            color: white;
+            box-shadow: 0 2px 5px rgba(59,130,246,0.3);
+        }
+        .main-content {
+            padding: 30px 35px;
+            background: white;
+        }
+        .footer-nav {
+            margin-top: 45px;
+            padding-top: 20px;
+            border-top: 2px solid #f0e6d2;
+            display: flex;
+            justify-content: space-between;
+        }
+        .footer-nav a {
+            padding: 8px 24px;
+            background: #f1f5f9;
+            text-decoration: none;
+            color: #1e40af;
+            border-radius: 40px;
+            font-weight: 500;
+            transition: 0.2s;
+        }
+        .footer-nav a:hover {
+            background: #e2e8f0;
+            transform: translateY(-2px);
+        }
+        .wechat-cta {
+            background: linear-gradient(135deg, #3b82f6, #2563eb);
+            border: none;
+            border-radius: 14px;
+            padding: 18px 24px;
+            margin: 24px 0;
+            text-align: center;
+            font-size: 1.15rem;
+            color: #ffffff;
+            font-weight: 700;
+            box-shadow: 0 4px 20px rgba(37, 99, 235, 0.45), 0 1px 3px rgba(0,0,0,0.1);
+            letter-spacing: 0.5px;
+        }
+        .wechat-cta a {
+            color: inherit;
+            text-decoration: none;
+        }
+        .wechat-cta a:hover {
+            text-decoration: underline;
+        }
+        
+        /* 系列课推荐（章节底部相关知识点 + 弹窗） */
+        .kp-reco {
+            margin: 24px 0;
+            padding: 20px 22px;
+            background: linear-gradient(135deg, #fff8ed, #fef3e0);
+            border: 1.5px solid #f5c96b;
+            border-radius: 16px;
+        }
+        .kp-reco-title {
+            font-size: 1.1rem;
+            font-weight: 800;
+            color: #92400e;
+            margin-bottom: 6px;
+            text-align: center;
+        }
+        .kp-reco-sub {
+            font-size: 0.85rem;
+            color: #a16207;
+            margin-bottom: 16px;
+            line-height: 1.5;
+            text-align: center;
+        }
+        .kp-chip-row {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 10px;
+        }
+        .kp-chip {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            min-width: 260px;
+            max-width: 720px;
+            padding: 14px 22px;
+            background: #ffffff;
+            border: 1.5px solid #f0b429;
+            border-radius: 14px;
+            color: #92400e;
+            cursor: pointer;
+            font-family: inherit;
+            transition: all 0.15s;
+            text-align: center;
+        }
+        .kp-chip:hover {
+            background: #fef3c7;
+            transform: translateY(-1px);
+            box-shadow: 0 6px 16px rgba(240,180,41,0.28);
+        }
+        .kp-chip .chip-kp {
+            font-size: 1.05rem;
+            font-weight: 700;
+            color: #92400e;
+            line-height: 1.4;
+            overflow-wrap: anywhere;
+            word-break: break-word;
+        }
+        .kp-chip .chip-cta {
+            font-size: 0.82rem;
+            color: #b45309;
+            font-weight: 600;
+        }
+        /* 手势图标持续动效：左右往返轻推，连续循环 */
+        .kp-chip .cta-hand {
+            display: inline-block;
+            font-size: 1.8em;
+            margin-right: 10px;
+            vertical-align: middle;
+            animation: hand-tap 1.2s ease-in-out infinite;
+            will-change: transform;
+        }
+        @keyframes hand-tap {
+            0%, 100% { transform: translateX(0); }
+            50%      { transform: translateX(7px); }
+        }
+        /* 文字相对手势下移 3px，视觉中线对齐 */
+        .kp-chip .cta-text {
+            position: relative;
+            top: 3px;
+        }
+        .kp-reco-hint {
+            margin-top: 12px;
+            font-size: 0.82rem;
+            color: #b45309;
+            font-weight: 600;
+        }
+        .kp-reco-reason {
+            margin-top: 16px;
+            background: #f0fdf4;
+            border: 1px solid #bbf7d0;
+            border-left: 3px solid #22c55e;
+            border-radius: 10px;
+            padding: 12px 16px;
+            line-height: 1.7;
+        }
+        .kp-reco-reason .reason-head {
+            font-size: 0.88rem;
+            font-weight: 700;
+            color: #166534;
+            margin-bottom: 6px;
+        }
+        .kp-reco-reason .reason-body {
+            font-size: 0.85rem;
+            color: #166534;
+        }
+        .kp-reco-reason .reason-para {
+            margin-bottom: 8px;
+        }
+        .kp-reco-reason .reason-para:last-child {
+            margin-bottom: 0;
+        }
+        .series-modal {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.5);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+            padding: 20px;
+        }
+        .series-modal.open { display: flex; }
+        .series-modal-dialog {
+            background: #fff;
+            border-radius: 20px;
+            max-width: 600px;
+            width: 100%;
+            max-height: 85vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            box-shadow: 0 24px 60px rgba(0,0,0,0.3);
+        }
+        .series-modal-header {
+            position: relative;
+            padding: 18px 22px;
+            border-bottom: 1px solid #fdebb3;
+            background: #fffbeb;
+        }
+        .series-modal-header h3 {
+            margin: 0;
+            text-align: center;
+            line-height: 1.4;
+            padding: 0 40px;
+        }
+        .series-modal-kp {
+            display: block;
+            font-size: 1.05rem;
+            color: #92400e;
+            font-weight: 800;
+            overflow-wrap: anywhere;
+            word-break: break-word;
+        }
+        .series-modal-sub {
+            display: block;
+            margin-top: 4px;
+            font-size: 0.78rem;
+            color: #a1917c;
+            font-weight: 400;
+        }
+        .series-modal-close {
+            position: absolute;
+            top: 14px;
+            right: 16px;
+            border: none;
+            background: #fdebb3;
+            color: #92400e;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            font-size: 1rem;
+            cursor: pointer;
+            font-weight: 700;
+            line-height: 1;
+        }
+        .series-modal-close:hover { background: #f5c96b; }
+        .series-modal-body {
+            padding: 8px 14px;
+            overflow-y: auto;
+        }
+        .series-outcome {
+            margin: 6px 6px 12px;
+            background: #f0fdf4;
+            border: 1px solid #bbf7d0;
+            border-left: 3px solid #22c55e;
+            border-radius: 10px;
+            padding: 12px 14px;
+            line-height: 1.6;
+        }
+        .series-outcome .series-outcome-head {
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: #166534;
+            margin-bottom: 4px;
+        }
+        .series-outcome .series-outcome-body {
+            font-size: 0.85rem;
+            color: #166534;
+        }
+        .series-title-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 11px 12px;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: background 0.15s;
+            border-bottom: 1px dashed #f5e6c8;
+        }
+        .series-title-item:last-child { border-bottom: none; }
+        .series-title-item:hover { background: #fff7e0; }
+        .series-title-item .idx {
+            flex-shrink: 0;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: #fef3c7;
+            color: #b45309;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.75rem;
+            font-weight: 700;
+        }
+        .series-title-item .t {
+            flex: 1;
+            min-width: 0;
+            font-size: 0.92rem;
+            color: #2c3e50;
+            font-weight: 500;
+            line-height: 1.35;
+        }
+        .series-title-item .tag {
+            flex-shrink: 0;
+            font-size: 0.7rem;
+            color: #16a34a;
+            background: #dcfce7;
+            border-radius: 6px;
+            padding: 2px 7px;
+            font-weight: 700;
+        }
+        .series-title-item .lvl {
+            flex-shrink: 0;
+            font-size: 0.72rem;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 999px;
+            margin-left: 4px;
+            white-space: nowrap;
+        }
+        .series-title-item .lvl-intro { color: #15803d; background: #dcfce7; }
+        .series-title-item .lvl-adv { color: #1d4ed8; background: #dbeafe; }
+        .series-title-item .lvl-prac { color: #c2410c; background: #ffedd5; }
+        .series-title-item .copy-icon { color: #d1a24a; font-size: 0.9rem; flex-shrink: 0; }
+        .series-modal-footer {
+            padding: 16px 22px;
+            border-top: 1px solid #fdebb3;
+            background: #fffbeb;
+            text-align: center;
+        }
+        .series-copy-all {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            width: 100%;
+            padding: 12px;
+            background: linear-gradient(135deg, #16a34a, #15803d);
+            color: #fff;
+            border: none;
+            border-radius: 999px;
+            font-weight: 700;
+            font-size: 1rem;
+            cursor: pointer;
+            margin-bottom: 12px;
+            font-family: inherit;
+            box-shadow: 0 4px 14px rgba(22,163,74,0.35);
+            transition: all 0.15s;
+        }
+        .series-copy-all:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 8px 20px rgba(22,163,74,0.45);
+            filter: brightness(1.06);
+        }
+        .series-copy-all svg {
+            flex: 0 0 auto;
+        }
+        .series-buy-lead {
+            font-weight: 700;
+            font-size: 0.92rem;
+            color: #c2410c;
+        }
+        .series-buy-note {
+            margin-top: 8px;
+            font-size: 0.8rem;
+            color: #a16207;
+        }
+        .copy-toast {
+            position: fixed;
+            left: 50%;
+            bottom: 40px;
+            transform: translateX(-50%) translateY(20px);
+            background: #1f2937;
+            color: #fff;
+            padding: 10px 22px;
+            border-radius: 999px;
+            font-size: 0.9rem;
+            opacity: 0;
+            transition: all 0.25s;
+            pointer-events: none;
+            z-index: 10000;
+            max-width: 86vw;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+        }
+        .copy-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+        h2 { color: #1e3a8a; border-left: 6px solid #f59e0b; padding-left: 15px; margin: 20px 0 15px; }
+        h3 { color: #2c3e50; margin: 20px 0 10px; }
+        h4 { color: #555; margin: 18px 0 8px; font-size: 1.05em; border-left: 3px solid #ccc; padding-left: 10px; }
+        p { margin-bottom: 14px; }
+        ul, ol { margin-bottom:14px; padding-left:1.5em; }
+        li { margin-bottom:6px; }
+        strong { color: #b45f06; }
+        code {
+            background: #fef9c3; color: #92400e; font-family: 'JetBrains Mono', 'Consolas', monospace;
+            padding: 1px 7px; border-radius: 4px; font-size: 0.9em;
+        }
+        pre {
+            background: #2d2f36; color: #f8f8f2; padding: 15px; border-radius: 12px;
+            overflow-x: auto; font-family: 'JetBrains Mono', monospace; margin: 15px 0;
+        }
+        pre code {
+            background: none; color: inherit; padding: 0; border-radius: 0; font-size: inherit;
+        }
+        table {
+            width: 100%; border-collapse: collapse; margin: 15px 0; background: #fefce8;
+        }
+        th, td {
+            border: 1px solid #fcd34d; padding: 10px; text-align: left;
+        }
+        th { background: #fffbeb; }
+        .tip, .warning, .highlight {
+            padding: 12px 18px; border-radius: 16px; margin: 15px 0;
+        }
+        .tip { background: #e0f2fe; border-left: 6px solid #0ea5e9; }
+        .warning { background: #fee2e2; border-left: 6px solid #ef4444; }
+        .highlight { background: #fef9c3; border: 1px solid #facc15; }
+        .experience-tips {
+            list-style: none; padding: 12px 18px; margin: 15px 0;
+            background: #f0fdf4; border-left: 6px solid #22c55e;
+            border-radius: 16px;
+        }
+        .experience-tips li {
+            margin-bottom: 10px; padding-left: 8px;
+        }
+        .experience-tips li:last-child { margin-bottom: 0; }
+        .diagram { text-align: center; margin: 22px 0; overflow-x: auto; }
+        .diagram svg { max-width: 100%; height: auto; }
+        @media (max-width: 860px) {
+            .container { grid-template-columns: 1fr; }
+            .sidebar { border-right: none; border-bottom: 2px solid #fdebb3; }
+            .main-content { padding: 22px 16px; }
+        }
+    </style>
+    <script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+
+<div class="double-border">
+<div class="container">
+    <div class="sidebar">
+        <h3>📚 课程目录</h3>
+        <ul class="chapter-list">
+            <li><a href="01.html">第1章节：异步Web框架演进与FastAPI定位</a></li>
+<li><a href="02.html">第2章节：类型提示与Pydantic模型基础</a></li>
+<li><a href="03.html">第3章节：路径操作装饰器与请求方法</a></li>
+<li><a href="04.html">第4章节：依赖注入机制与生命周期</a></li>
+<li><a href="05.html">第5章节：异步特性与并发处理</a></li>
+<li><a href="06.html">第6章节：OpenAPI规范与自动文档生成</a></li>
+<li><a href="07.html">第7章节：请求体处理与数据校验</a></li>
+<li><a href="08.html">第8章节：响应模型与序列化策略</a></li>
+<li><a href="09.html">第9章节：错误处理与自定义异常</a></li>
+<li><a href="10.html">第10章节：中间件机制与请求拦截</a></li>
+<li><a href="11.html">第11章节：路由与APIRouter模块化</a></li>
+<li><a href="12.html">第12章节：配置管理与环境变量</a></li>
+<li><a href="13.html">第13章节：异步数据库集成SQLAlchemy</a></li>
+<li><a href="14.html">第14章节：认证与授权方案实现</a></li>
+<li><a href="15.html">第15章节：后台任务与任务队列</a></li>
+<li><a href="16.html">第16章节：WebSocket实时通信</a></li>
+<li><a href="17.html">第17章节：缓存策略与Redis集成</a></li>
+<li><a href="18.html">第18章节：测试驱动开发与pytest</a></li>
+<li><a href="19.html">第19章节：RESTful API设计原则与实现</a></li>
+<li><a href="20.html">第20章节：文件上传与处理优化</a></li>
+<li><a href="21.html">第21章节：日志系统与监控接入</a></li>
+<li><a href="22.html">第22章节：数据库迁移与Alembic实战</a></li>
+<li><a href="23.html">第23章节：异步HTTP客户端与外部API调用</a></li>
+<li><a href="24.html">第24章节：性能调优与并发压力测试</a></li>
+<li><a href="25.html">第25章节：微服务架构与FastAPI服务拆分</a></li>
+<li><a href="26.html">第26章节：Docker容器化部署与编排</a></li>
+<li><a href="27.html" class="active">第27章节：CI/CD流水线集成</a></li>
+<li><a href="28.html">第28章节：API网关与限流熔断</a></li>
+<li><a href="29.html">第29章节：安全加固与防护措施</a></li>
+<li><a href="30.html">第30章节：大型项目全流程实践</a></li>
+        </ul>
+    </div>
+    <div class="main-content">
+        <h2>第27章节：CI/CD流水线集成</h2>
+        <h3>27.1 GitHub Actions配置</h3>
+<p>咱们前面二十多章里，FastAPI 项目已经写得有模有样了——路由、依赖注入、Pydantic 模型、数据库、认证、测试都跑通了。但有个现实问题：这些代码现在只在你自己的电脑上跑得通。一旦多人协作，或者你想把它部署上线，就得有人来保证&quot;每次提交的代码都是能跑、能测、能上线的&quot;。这就是 CI/CD 要解决的事。</p>
+<p>CI（Continuous Integration，持续集成）说白了就是：每次你把代码推到仓库，机器自动帮你装依赖、跑测试、做检查，出问题立刻告诉你。CD（Continuous Delivery/Deployment，持续交付/部署）是在 CI 通过之后，自动把产物发布到服务器或云平台。而 GitHub Actions 是目前 FastAPI 生态里最顺手的免费方案——仓库和流水线在同一个地方，配置文件就是仓库里的一个 YAML。</p>
+<p>先理解它的三层概念，我画个图给你看：</p>
+<div class="diagram">
+<svg viewBox="0 0 800 260" xmlns="http://www.w3.org/2000/svg">
+  <rect x="30" y="20" width="740" height="220" rx="12" fill="#F0F7FF" stroke="#4A90D9" stroke-width="2"/>
+  <text x="400" y="52" text-anchor="middle" fill="#1A3A5C" font-size="20" font-weight="bold">GitHub Actions 三层结构</text>
+  <rect x="60" y="80" width="200" height="70" rx="8" fill="#E8F4E8" stroke="#2E7D32" stroke-width="1.5"/>
+  <text x="160" y="110" text-anchor="middle" fill="#2E7D32" font-size="16" font-weight="bold">Workflow</text>
+  <text x="160" y="132" text-anchor="middle" fill="#2E7D32" font-size="12">.github/workflows/*.yml</text>
+  <rect x="300" y="80" width="200" height="70" rx="8" fill="#FFF3E0" stroke="#EF6C00" stroke-width="1.5"/>
+  <text x="400" y="110" text-anchor="middle" fill="#EF6C00" font-size="16" font-weight="bold">Job</text>
+  <text x="400" y="132" text-anchor="middle" fill="#EF6C00" font-size="12">跑在独立 Runner 上</text>
+  <rect x="540" y="80" width="200" height="70" rx="8" fill="#FCE4EC" stroke="#C2185B" stroke-width="1.5"/>
+  <text x="640" y="110" text-anchor="middle" fill="#C2185B" font-size="16" font-weight="bold">Step</text>
+  <text x="640" y="132" text-anchor="middle" fill="#C2185B" font-size="12">一条命令或一个 Action</text>
+  <line x1="260" y1="115" x2="300" y2="115" stroke="#888" stroke-width="1.5"/>
+  <line x1="500" y1="115" x2="540" y2="115" stroke="#888" stroke-width="1.5"/>
+  <text x="400" y="195" text-anchor="middle" fill="#555" font-size="14">一个 Workflow 含多个 Job，一个 Job 含多个 Step，Step 按顺序执行</text>
+</svg>
+</div>
+<p>配置文件放在仓库的 <code>.github/workflows/</code> 目录下，文件名随便起，比如 <code>ci.yml</code>。下面是一个给 FastAPI 项目用的、可以直接改改就用的骨架：</p>
+<pre><code class="language-yaml">name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: [&quot;3.10&quot;, &quot;3.11&quot;, &quot;3.12&quot;]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pytest httpx
+
+      - name: Run tests
+        run: pytest -q</code></pre>
+<p>几个关键点得掰开说：</p>
+<ul>
+<li><code>on</code> 决定触发时机。<code>push</code> 到 main 和 <code>pull_request</code> 是最常见的组合，PR 触发尤其重要——它能在合并前就拦住坏代码。</li>
+<li><code>runs-on</code> 是 Runner，也就是执行机器。<code>ubuntu-latest</code> 免费额度对个人和小团队够用，私有仓库每月有免费分钟数限制，超出会计费，这点要心里有数。</li>
+<li><code>matrix</code> 是矩阵策略，同一套步骤用不同 Python 版本各跑一遍。FastAPI 项目建议至少测 3.10 和 3.12，因为 Pydantic v2 对版本敏感。</li>
+<li><code>cache: pip</code> 千万别漏。不缓存的话每次都要从头装依赖，一个中型项目两分钟起步，缓存后能压到十几秒。</li>
+</ul>
+<div class="warning"><strong>避坑提醒</strong>：<code>actions/checkout@v4</code>、<code>setup-python@v5</code> 这类官方 Action 的版本号会随 GitHub 更新。别照抄网上三年前的教程用 <code>@v2</code>，Node 运行时版本过旧会直接报弃用警告甚至失败。写之前去 Marketplace 确认当前主版本。</div>
+<p>还有一个新手常踩的坑：依赖装不上。本地 <code>pip install</code> 一切正常，到 Actions 里就报错，八成是 <code>requirements.txt</code> 里锁的版本和 Runner 的系统库不匹配。我的做法是本地用 <code>pip freeze</code> 生成带版本号的锁定文件，同时把 <code>pyproject.toml</code> 也纳入版本管理，两边对齐。</p>
+<p>---</p>
+<h3>27.2 自动化测试与构建</h3>
+<p>CI 的核心价值不在于&quot;能跑&quot;，而在于&quot;能自动地、可重复地跑&quot;。所以测试和构建这两步，配置思路和本地随手 <code>pytest</code> 完全不一样。</p>
+<p>先说测试。FastAPI 的测试通常用 <code>pytest</code> + <code>httpx</code>（或 <code>TestClient</code>）。本地测试你可能连的是本地 SQLite，但 CI 环境是干净的，数据库、环境变量、密钥全都没有。这时候要做两件事：用环境变量注入配置，用 fixture 准备测试数据。</p>
+<p>我一般会这么组织：</p>
+<pre><code class="language-python"># tests/conftest.py
+import pytest
+from fastapi.testclient import TestClient
+from app.main import app
+from app.db import Base, engine
+
+@pytest.fixture(scope=&quot;session&quot;, autouse=True)
+def setup_db():
+    Base.metadata.create_all(bind=engine)
+    yield
+    Base.metadata.drop_all(bind=engine)
+
+@pytest.fixture
+def client():
+    with TestClient(app) as c:
+        yield c</code></pre>
+<p>然后在 workflow 里跑测试时，把数据库连接通过环境变量传进去，而不是写死在代码里：</p>
+<pre><code class="language-yaml">      - name: Run tests
+        env:
+          DATABASE_URL: sqlite:///./test.db
+          SECRET_KEY: test-secret
+        run: pytest -q --cov=app --cov-report=xml</code></pre>
+<p>这里有几个实战经验：</p>
+<ul>
+<li><code>--cov</code> 加上覆盖率，配合 <code>pytest-cov</code>，能让你看到哪块代码没被测试覆盖。覆盖率不是越高越好，但低于 60% 基本说明测试形同虚设。</li>
+<li>测试要幂等。每次跑之前清空测试库，否则第二次跑就撞主键冲突。用 fixture 的 <code>autouse=True</code> 让它自动执行。</li>
+<li>别在 CI 里连远程真实数据库。慢、不稳、还会污染数据。用 SQLite 内存库或者 CI 里起的 service 容器。</li>
+</ul>
+<p>说到 service 容器，如果你的项目必须用 PostgreSQL，GitHub Actions 支持在 Job 里起一个服务容器：</p>
+<pre><code class="language-yaml">    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: &gt;-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-retries 5</code></pre>
+<p><code>options</code> 里的健康检查很关键。不配的话，容器没起来你的测试就开始连，必然连接超时。这个坑我踩过不止一次。</p>
+<p>再来说构建。FastAPI 本身是纯 Python，不需要编译，但&quot;构建&quot;在 CI 语境下指的是产出可部署的产物。常见两种：一是打 Docker 镜像，二是打包成 wheel 或压缩包。Docker 是主流，因为云平台基本都认镜像。</p>
+<pre><code class="language-yaml">      - name: Build Docker image
+        run: docker build -t myapp:${{ github.sha }} .</code></pre>
+<p>用 <code>github.sha</code> 做 tag 是个好习惯——每次提交的镜像 tag 唯一，回滚时一眼能找到对应代码。别只打 <code>latest</code>，<code>latest</code> 是个会骗人的标签。</p>
+<div class="warning"><strong>警告</strong>：Docker 构建如果没配缓存，每次都得重装依赖，镜像大、耗时久。可以用 <code>docker/build-push-action</code> 配合 <code>cache-from</code>/<code>cache-to</code>，或者至少把 <code>requirements.txt</code> 的 COPY 放在源码 COPY 之前，利用 Docker 层缓存。这个顺序调一下，构建时间常能从几分钟降到几十秒。</div>
+<p>还有个容易忽略的点：构建和测试应该分在两个 Job 里，用 <code>needs</code> 串起来。测试挂了就不该浪费资源去构建镜像。</p>
+<pre><code class="language-yaml">  build:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t myapp:${{ github.sha }} .</code></pre>
+<p>---</p>
+<h3>27.3 持续部署到云平台</h3>
+<p>测试过了、镜像构建好了，最后一步是把它送到云上跑起来。这一步是整条流水线里最容易出事故的地方——因为一旦部署失败，影响的是线上真实用户。</p>
+<p>先说部署的前提：<strong>认证</strong>。CI 机器要能操作你的云账号，但绝对不能把云平台的长期密钥明文写进仓库。这是安全红线。主流做法是 OIDC 联合身份——GitHub Actions 用临时令牌向云平台换取短期凭证，用完即失效。AWS、GCP、Azure 都支持，配置稍复杂但值得。</p>
+<pre><code class="language-yaml">  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::123456789012:role/github-deploy
+          aws-region: ap-northeast-1
+
+      - name: Deploy
+        run: |
+          aws ecs update-service \
+            --cluster fastapi-cluster \
+            --service fastapi-api \
+            --force-new-deployment</code></pre>
+<p>具体到不同平台，部署动作差别很大，但思路一致：把新镜像推到镜像仓库，然后让运行环境拉新镜像重启。我给你列个对比，方便你按自己的云选路：</p>
+<table>
+<tr><th>云平台</th><th>托管容器方案</th><th>镜像仓库</th><th>部署触发方式</th></tr>
+<tr><td>AWS</td><td>ECS / App Runner</td><td>ECR</td><td>update-service 或平台自动</td></tr>
+<tr><td>GCP</td><td>Cloud Run</td><td>Artifact Registry</td><td>gcloud run deploy</td></tr>
+<tr><td>Azure</td><td>Container Apps</td><td>ACR</td><td>az containerapp update</td></tr>
+<tr><td>通用</td><td>Kubernetes</td><td>任意</td><td>kubectl set image / Helm</td></tr>
+</table>
+<p>以 Cloud Run 为例，部署就一条命令的事：</p>
+<pre><code class="language-yaml">      - name: Deploy to Cloud Run
+        run: |
+          gcloud run deploy fastapi-api \
+            --image asia-docker.pkg.dev/myproj/repo/myapp:${{ github.sha }} \
+            --region asia-east1 \
+            --platform managed</code></pre>
+<p>Cloud Run 的好处是它自动处理扩缩容和健康检查，你只管推镜像。但要注意 <code>--allow-unauthenticated</code> 这类参数，别为了图省事把内部接口暴露成公网可访问。</p>
+<p>几个必须守住的部署纪律：</p>
+<ul>
+<li><strong>只在 main 分支部署</strong>。PR 触发只跑测试和构建，部署 Job 用 <code>if: github.ref == 'refs/heads/main'</code> 卡住。我见过有人在 PR 分支上配了部署，结果同事开个 PR 就把测试环境覆盖了。</li>
+<li><strong>部署前加一个冒烟检查</strong>。部署命令返回成功不代表服务真的活着。补一个 <code>curl</code> 健康检查端点，比如 <code>/health</code>，确认返回 200 才算部署成功。</li>
+<li><strong>保留回滚路径</strong>。镜像 tag 用 commit sha，出问题 <code>update-service</code> 指回上一个 tag 就行。别用不可追溯的 <code>latest</code>。</li>
+<li><strong>环境变量和密钥用 Secrets 管理</strong>。GitHub 仓库的 Settings → Secrets and variables 里配置，workflow 里用 <code>${{ secrets.XXX }}</code> 引用。数据库密码、JWT 密钥这类东西，永远不要出现在 YAML 里。</li>
+</ul>
+<div class="tip"><strong>个人经验</strong>：部署 Job 最好加个 <code>environment: production</code>，这样 GitHub 会要求你配置审批人，部署前手动点一下确认。生产环境多一道人工闸门，多花的那十几秒，能帮你挡住很多半夜惊醒的事故。</div>
+<p>最后把三个环节串起来看：<code>test → build → deploy</code>，用 <code>needs</code> 形成依赖链，任何一环失败后面都不执行。这条链跑通之后，你每次 merge 到 main，代码就自动测试、自动打包、自动上线。这才是 FastAPI 项目从&quot;能跑&quot;到&quot;能交付&quot;的最后一公里。</p>
+        <div class="highlight"><p><strong>本章节小结：</strong>最后把三个环节串起来看：<code>test → build → deploy</code>，用 <code>needs</code> 形成依赖链，任何一环失败后面都不执行。这条链跑通之后，你每次 merge 到 main，代码就自动测试、自动打包、自动上线。这才是 FastAPI 项目从&quot;能跑&quot;到&quot;能交付&quot;的最后一公里。</p></div>
+        <div class="kp-reco">
+        <div class="kp-reco-title">📚 本章节相关系列课推荐</div>
+        <div class="kp-chip-row">
+            <button type="button" class="kp-chip" data-idx="0"><span class="chip-kp">《FastAPI项目GitHub Actions自动化测试与部署流水线搭建全解》</span><span class="chip-cta"><span class="cta-hand">👉</span><span class="cta-text">点击查看系列课的20门课程标题</span></span></button>
+        </div>
+        <div class="kp-reco-reason"><div class="reason-head">💡 本系列课推荐理由</div><div class="reason-body"><div class="reason-para">本章带你把FastAPI项目接入CI/CD流水线，但真到落地时，GitHub Actions配置细节、测试构建流程、云平台部署策略处处是坑，只懂概念远远不够。</div><div class="reason-para">这套系列课从流水线全景到故障排查层层递进，帮你把零散的配置知识串成可复用的工程能力，让你能独立为FastAPI项目搭建起自动化测试与持续部署的完整链路，从此告别手动构建和部署事故，交付更稳更快。</div></div></div>
+    </div>
+<div class="series-modal" id="series-modal">
+    <div class="series-modal-dialog">
+        <div class="series-modal-header">
+            <h3 id="series-modal-title">系列课目录</h3>
+            <button type="button" class="series-modal-close" id="series-modal-close">✕</button>
+        </div>
+        <div class="series-modal-body" id="series-modal-body"></div>
+        <div class="series-modal-footer">
+            <button type="button" class="series-copy-all" id="series-copy-all"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path></svg>点击一键复制系列课全部标题</button>
+            <div class="series-buy-lead">将系列课标题发给我们，购买相应系列课</div>
+            <div class="series-buy-note">系列课原价198元（9.9元×20门=198元），打包5折购买，仅售 99元（立省一半）</div>
+        </div>
+    </div>
+</div>
+<div class="copy-toast" id="copy-toast"></div>
+<script type="application/json" id="series-reco-data">[{"kp": "FastAPI项目GitHub Actions自动化测试与部署流水线搭建全解", "industry": "", "titles": ["FastAPI项目CI/CD流水线体系快速上手", "GitHubActions工作流文件结构入门", "FastAPI自动化测试集成轻松上手", "云平台部署流程从零开始轻松入门", "流水线环境变量与密钥管理零基础入门", "FastAPI项目持续集成工作流快速入门", "GitHubActions触发器与作业依赖精讲", "FastAPI测试套件与构建步骤核心解析", "云平台部署配置关键技术与实操详解", "流水线缓存与并行执行优化深度解析", "多环境部署策略与审批流程核心剖析", "流水线安全加固与权限控制从入门到精通", "部署回滚与蓝绿发布机制深度剖析", "流水线构建失败排查与诊断实战", "自动化测试超时与不稳定用例修复案例实战", "云平台部署凭证与网络问题避坑实战演练", "GitHubActions工作流性能调优专项实战", "多服务FastAPI项目端到端部署全流程实战", "从代码提交到生产上线的CI/CD综合实战", "FastAPI项目持续交付流水线整合落地实战"], "levels": ["入门", "入门", "入门", "入门", "入门", "入门", "进阶", "进阶", "进阶", "进阶", "进阶", "进阶", "进阶", "实战", "实战", "实战", "实战", "实战", "实战", "实战"], "outcome": "学完能够独立编写GitHub Actions工作流文件，配置FastAPI项目自动化测试与构建流程，实现镜像构建与推送，将服务持续部署到云平台，并快速排查流水线常见故障。", "course": "Web框架FastAPI核心概念通识", "lesson": 27}]</script>
+<script>(function(){
+  var dataEl = document.getElementById('series-reco-data');
+  var reco = [];
+  try { reco = JSON.parse(dataEl.textContent); } catch (e) { reco = []; }
+  var modal = document.getElementById('series-modal');
+  var titleEl = document.getElementById('series-modal-title');
+  var bodyEl = document.getElementById('series-modal-body');
+  var copyAllBtn = document.getElementById('series-copy-all');
+  var toast = document.getElementById('copy-toast');
+  if (!modal) return;
+  var currentIdx = null;
+  function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  function openModal(){ modal.classList.add('open'); document.body.style.overflow = 'hidden'; }
+  function closeModal(){ modal.classList.remove('open'); document.body.style.overflow = ''; }
+  function openKp(i){
+    if (!reco[i]) return;
+    currentIdx = i;
+    var entry = reco[i];
+    var srcTxt = '';
+    if (entry.course) {
+      srcTxt = '课程来源：《' + esc(entry.course) + '》'
+             + (entry.lesson ? ('第' + entry.lesson + '章节') : '');
+    }
+    titleEl.innerHTML = '<span class="series-modal-kp">' + esc(entry.kp) + '</span>'
+                      + '<span class="series-modal-sub">' + srcTxt + '</span>';
+    var items = '';
+    if (entry.outcome) {
+      items += '<div class="series-outcome">'
+             + '<div class="series-outcome-head">🎯 本系列课学习收获</div>'
+             + '<div class="series-outcome-body">' + esc(entry.outcome) + '</div>'
+             + '</div>';
+    }
+    for (var j = 0; j < entry.titles.length; j++) {
+      var lvl = (entry.levels && entry.levels[j]) ? entry.levels[j] : '';
+      var lvlCls = lvl === '入门' ? 'lvl-intro' : (lvl === '进阶' ? 'lvl-adv' : (lvl === '实战' ? 'lvl-prac' : ''));
+      items += '<div class="series-title-item"><span class="idx">' + (j+1) + '</span>'
+             + '<span class="t">' + esc(entry.titles[j]) + '</span>'
+             + (lvlCls ? '<span class="lvl ' + lvlCls + '">' + esc(lvl) + '</span>' : '')
+             + '</div>';
+    }
+    bodyEl.innerHTML = items;
+    openModal();
+  }
+  document.querySelectorAll('.kp-chip').forEach(function(c){
+    c.addEventListener('click', function(){ openKp(parseInt(c.getAttribute('data-idx'), 10)); });
+  });
+  var closeBtn = document.getElementById('series-modal-close');
+  if (closeBtn) closeBtn.addEventListener('click', closeModal);
+  modal.addEventListener('click', function(e){ if (e.target === modal) closeModal(); });
+  document.addEventListener('keydown', function(e){ if (e.key === 'Escape') closeModal(); });
+  var toastTimer = null;
+  function showToast(msg){
+    toast.textContent = msg;
+    toast.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ toast.classList.remove('show'); }, 2400);
+  }
+  function copyText(text){
+    var n = text.split('\n').filter(function(l){ return l && l.indexOf('课程来源：') !== 0; }).length;
+    function fallback(){
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.top = '0';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+      showToast(ok ? '已复制 ' + n + ' 门课程标题' : '复制失败，请长按手动复制');
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function(){ showToast('已复制 ' + n + ' 门课程标题'); }).catch(fallback);
+    } else {
+      fallback();
+    }
+  }
+  if (copyAllBtn) copyAllBtn.addEventListener('click', function(){
+    if (currentIdx == null || !reco[currentIdx]) return;
+    var entry = reco[currentIdx];
+    // 行业领域前缀随标题回流，让后续生成目录/内容时能锁定行业、不偏离
+    var kpLabel = entry.industry ? (entry.industry + '：' + entry.kp) : entry.kp;
+    var lines = [];
+    // 首行「来源课程」标识：顾客发回来时即使被平台截断，也能定位到哪门课第几章
+    if (entry.course) {
+      lines.push('课程来源：《' + entry.course + '》' + (entry.lesson ? ('第' + entry.lesson + '章节') : ''));
+    }
+    for (var j = 0; j < entry.titles.length; j++) {
+      var lvl = (entry.levels && entry.levels[j]) ? entry.levels[j] : '';
+      lines.push('【' + kpLabel + '】【' + lvl + '】 ' + entry.titles[j]);
+    }
+    copyText(lines.join('\n'));
+  });
+})();</script>
+        <div class="footer-nav"> <a href="26.html">← 上一章节</a> <a href="index.html">📖 返回目录</a> <a href="28.html">下一章节 →</a> </div>
+        <div class="wechat-cta"><a href="https://docs.qq.com/doc/DUHdQUWdOdXJEQkJr" target="_blank">👉点击链接，深耕细分领域专业学识</a></div>
+    </div>
+</div>
+</div>
+</body>
+</html>

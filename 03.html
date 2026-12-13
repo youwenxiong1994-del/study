@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>第3章节：路径操作装饰器与请求方法</title>
+    <style>
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body {
+            background: linear-gradient(135deg, #e8f4f8 0%, #d1e9f0 100%);
+            font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+            padding: 20px;
+        }
+        .double-border {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: #ffffff;
+            border: 2px solid #f1c40f;
+            border-radius: 24px;
+            box-shadow: 0 20px 30px -15px rgba(0,0,0,0.2), inset 0 1px 0 0 #fff8e0;
+            overflow: hidden;
+        }
+        .container {
+            display: grid;
+            grid-template-columns: 260px minmax(0, 1fr);
+            gap: 0;
+        }
+        .sidebar {
+            background: #fefcf5;
+            border-right: 2px solid #fdebb3;
+            padding: 24px 16px;
+        }
+        .sidebar h3 {
+            font-size: 1.4rem;
+            color: #b45f06;
+            border-left: 5px solid #f39c12;
+            padding-left: 15px;
+            margin-bottom: 25px;
+        }
+        .chapter-list {
+            list-style: none;
+        }
+        .chapter-list li {
+            margin-bottom: 6px;
+        }
+        .chapter-list a {
+            display: block;
+            padding: 8px 12px;
+            text-decoration: none;
+            color: #2c3e50;
+            border-radius: 12px;
+            transition: all 0.2s;
+            font-weight: 500;
+        }
+        .chapter-list a:hover {
+            background: #fdebd0;
+            transform: translateX(3px);
+        }
+        .chapter-list .active {
+            background: #3b82f6;
+            color: white;
+            box-shadow: 0 2px 5px rgba(59,130,246,0.3);
+        }
+        .main-content {
+            padding: 30px 35px;
+            background: white;
+        }
+        .footer-nav {
+            margin-top: 45px;
+            padding-top: 20px;
+            border-top: 2px solid #f0e6d2;
+            display: flex;
+            justify-content: space-between;
+        }
+        .footer-nav a {
+            padding: 8px 24px;
+            background: #f1f5f9;
+            text-decoration: none;
+            color: #1e40af;
+            border-radius: 40px;
+            font-weight: 500;
+            transition: 0.2s;
+        }
+        .footer-nav a:hover {
+            background: #e2e8f0;
+            transform: translateY(-2px);
+        }
+        .wechat-cta {
+            background: linear-gradient(135deg, #3b82f6, #2563eb);
+            border: none;
+            border-radius: 14px;
+            padding: 18px 24px;
+            margin: 24px 0;
+            text-align: center;
+            font-size: 1.15rem;
+            color: #ffffff;
+            font-weight: 700;
+            box-shadow: 0 4px 20px rgba(37, 99, 235, 0.45), 0 1px 3px rgba(0,0,0,0.1);
+            letter-spacing: 0.5px;
+        }
+        .wechat-cta a {
+            color: inherit;
+            text-decoration: none;
+        }
+        .wechat-cta a:hover {
+            text-decoration: underline;
+        }
+        
+        /* 系列课推荐（章节底部相关知识点 + 弹窗） */
+        .kp-reco {
+            margin: 24px 0;
+            padding: 20px 22px;
+            background: linear-gradient(135deg, #fff8ed, #fef3e0);
+            border: 1.5px solid #f5c96b;
+            border-radius: 16px;
+        }
+        .kp-reco-title {
+            font-size: 1.1rem;
+            font-weight: 800;
+            color: #92400e;
+            margin-bottom: 6px;
+            text-align: center;
+        }
+        .kp-reco-sub {
+            font-size: 0.85rem;
+            color: #a16207;
+            margin-bottom: 16px;
+            line-height: 1.5;
+            text-align: center;
+        }
+        .kp-chip-row {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 10px;
+        }
+        .kp-chip {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            min-width: 260px;
+            max-width: 720px;
+            padding: 14px 22px;
+            background: #ffffff;
+            border: 1.5px solid #f0b429;
+            border-radius: 14px;
+            color: #92400e;
+            cursor: pointer;
+            font-family: inherit;
+            transition: all 0.15s;
+            text-align: center;
+        }
+        .kp-chip:hover {
+            background: #fef3c7;
+            transform: translateY(-1px);
+            box-shadow: 0 6px 16px rgba(240,180,41,0.28);
+        }
+        .kp-chip .chip-kp {
+            font-size: 1.05rem;
+            font-weight: 700;
+            color: #92400e;
+            line-height: 1.4;
+            overflow-wrap: anywhere;
+            word-break: break-word;
+        }
+        .kp-chip .chip-cta {
+            font-size: 0.82rem;
+            color: #b45309;
+            font-weight: 600;
+        }
+        /* 手势图标持续动效：左右往返轻推，连续循环 */
+        .kp-chip .cta-hand {
+            display: inline-block;
+            font-size: 1.8em;
+            margin-right: 10px;
+            vertical-align: middle;
+            animation: hand-tap 1.2s ease-in-out infinite;
+            will-change: transform;
+        }
+        @keyframes hand-tap {
+            0%, 100% { transform: translateX(0); }
+            50%      { transform: translateX(7px); }
+        }
+        /* 文字相对手势下移 3px，视觉中线对齐 */
+        .kp-chip .cta-text {
+            position: relative;
+            top: 3px;
+        }
+        .kp-reco-hint {
+            margin-top: 12px;
+            font-size: 0.82rem;
+            color: #b45309;
+            font-weight: 600;
+        }
+        .kp-reco-reason {
+            margin-top: 16px;
+            background: #f0fdf4;
+            border: 1px solid #bbf7d0;
+            border-left: 3px solid #22c55e;
+            border-radius: 10px;
+            padding: 12px 16px;
+            line-height: 1.7;
+        }
+        .kp-reco-reason .reason-head {
+            font-size: 0.88rem;
+            font-weight: 700;
+            color: #166534;
+            margin-bottom: 6px;
+        }
+        .kp-reco-reason .reason-body {
+            font-size: 0.85rem;
+            color: #166534;
+        }
+        .kp-reco-reason .reason-para {
+            margin-bottom: 8px;
+        }
+        .kp-reco-reason .reason-para:last-child {
+            margin-bottom: 0;
+        }
+        .series-modal {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.5);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+            padding: 20px;
+        }
+        .series-modal.open { display: flex; }
+        .series-modal-dialog {
+            background: #fff;
+            border-radius: 20px;
+            max-width: 600px;
+            width: 100%;
+            max-height: 85vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            box-shadow: 0 24px 60px rgba(0,0,0,0.3);
+        }
+        .series-modal-header {
+            position: relative;
+            padding: 18px 22px;
+            border-bottom: 1px solid #fdebb3;
+            background: #fffbeb;
+        }
+        .series-modal-header h3 {
+            margin: 0;
+            text-align: center;
+            line-height: 1.4;
+            padding: 0 40px;
+        }
+        .series-modal-kp {
+            display: block;
+            font-size: 1.05rem;
+            color: #92400e;
+            font-weight: 800;
+            overflow-wrap: anywhere;
+            word-break: break-word;
+        }
+        .series-modal-sub {
+            display: block;
+            margin-top: 4px;
+            font-size: 0.78rem;
+            color: #a1917c;
+            font-weight: 400;
+        }
+        .series-modal-close {
+            position: absolute;
+            top: 14px;
+            right: 16px;
+            border: none;
+            background: #fdebb3;
+            color: #92400e;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            font-size: 1rem;
+            cursor: pointer;
+            font-weight: 700;
+            line-height: 1;
+        }
+        .series-modal-close:hover { background: #f5c96b; }
+        .series-modal-body {
+            padding: 8px 14px;
+            overflow-y: auto;
+        }
+        .series-outcome {
+            margin: 6px 6px 12px;
+            background: #f0fdf4;
+            border: 1px solid #bbf7d0;
+            border-left: 3px solid #22c55e;
+            border-radius: 10px;
+            padding: 12px 14px;
+            line-height: 1.6;
+        }
+        .series-outcome .series-outcome-head {
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: #166534;
+            margin-bottom: 4px;
+        }
+        .series-outcome .series-outcome-body {
+            font-size: 0.85rem;
+            color: #166534;
+        }
+        .series-title-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 11px 12px;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: background 0.15s;
+            border-bottom: 1px dashed #f5e6c8;
+        }
+        .series-title-item:last-child { border-bottom: none; }
+        .series-title-item:hover { background: #fff7e0; }
+        .series-title-item .idx {
+            flex-shrink: 0;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: #fef3c7;
+            color: #b45309;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.75rem;
+            font-weight: 700;
+        }
+        .series-title-item .t {
+            flex: 1;
+            min-width: 0;
+            font-size: 0.92rem;
+            color: #2c3e50;
+            font-weight: 500;
+            line-height: 1.35;
+        }
+        .series-title-item .tag {
+            flex-shrink: 0;
+            font-size: 0.7rem;
+            color: #16a34a;
+            background: #dcfce7;
+            border-radius: 6px;
+            padding: 2px 7px;
+            font-weight: 700;
+        }
+        .series-title-item .lvl {
+            flex-shrink: 0;
+            font-size: 0.72rem;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 999px;
+            margin-left: 4px;
+            white-space: nowrap;
+        }
+        .series-title-item .lvl-intro { color: #15803d; background: #dcfce7; }
+        .series-title-item .lvl-adv { color: #1d4ed8; background: #dbeafe; }
+        .series-title-item .lvl-prac { color: #c2410c; background: #ffedd5; }
+        .series-title-item .copy-icon { color: #d1a24a; font-size: 0.9rem; flex-shrink: 0; }
+        .series-modal-footer {
+            padding: 16px 22px;
+            border-top: 1px solid #fdebb3;
+            background: #fffbeb;
+            text-align: center;
+        }
+        .series-copy-all {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            width: 100%;
+            padding: 12px;
+            background: linear-gradient(135deg, #16a34a, #15803d);
+            color: #fff;
+            border: none;
+            border-radius: 999px;
+            font-weight: 700;
+            font-size: 1rem;
+            cursor: pointer;
+            margin-bottom: 12px;
+            font-family: inherit;
+            box-shadow: 0 4px 14px rgba(22,163,74,0.35);
+            transition: all 0.15s;
+        }
+        .series-copy-all:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 8px 20px rgba(22,163,74,0.45);
+            filter: brightness(1.06);
+        }
+        .series-copy-all svg {
+            flex: 0 0 auto;
+        }
+        .series-buy-lead {
+            font-weight: 700;
+            font-size: 0.92rem;
+            color: #c2410c;
+        }
+        .series-buy-note {
+            margin-top: 8px;
+            font-size: 0.8rem;
+            color: #a16207;
+        }
+        .copy-toast {
+            position: fixed;
+            left: 50%;
+            bottom: 40px;
+            transform: translateX(-50%) translateY(20px);
+            background: #1f2937;
+            color: #fff;
+            padding: 10px 22px;
+            border-radius: 999px;
+            font-size: 0.9rem;
+            opacity: 0;
+            transition: all 0.25s;
+            pointer-events: none;
+            z-index: 10000;
+            max-width: 86vw;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+        }
+        .copy-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+        h2 { color: #1e3a8a; border-left: 6px solid #f59e0b; padding-left: 15px; margin: 20px 0 15px; }
+        h3 { color: #2c3e50; margin: 20px 0 10px; }
+        h4 { color: #555; margin: 18px 0 8px; font-size: 1.05em; border-left: 3px solid #ccc; padding-left: 10px; }
+        p { margin-bottom: 14px; }
+        ul, ol { margin-bottom:14px; padding-left:1.5em; }
+        li { margin-bottom:6px; }
+        strong { color: #b45f06; }
+        code {
+            background: #fef9c3; color: #92400e; font-family: 'JetBrains Mono', 'Consolas', monospace;
+            padding: 1px 7px; border-radius: 4px; font-size: 0.9em;
+        }
+        pre {
+            background: #2d2f36; color: #f8f8f2; padding: 15px; border-radius: 12px;
+            overflow-x: auto; font-family: 'JetBrains Mono', monospace; margin: 15px 0;
+        }
+        pre code {
+            background: none; color: inherit; padding: 0; border-radius: 0; font-size: inherit;
+        }
+        table {
+            width: 100%; border-collapse: collapse; margin: 15px 0; background: #fefce8;
+        }
+        th, td {
+            border: 1px solid #fcd34d; padding: 10px; text-align: left;
+        }
+        th { background: #fffbeb; }
+        .tip, .warning, .highlight {
+            padding: 12px 18px; border-radius: 16px; margin: 15px 0;
+        }
+        .tip { background: #e0f2fe; border-left: 6px solid #0ea5e9; }
+        .warning { background: #fee2e2; border-left: 6px solid #ef4444; }
+        .highlight { background: #fef9c3; border: 1px solid #facc15; }
+        .experience-tips {
+            list-style: none; padding: 12px 18px; margin: 15px 0;
+            background: #f0fdf4; border-left: 6px solid #22c55e;
+            border-radius: 16px;
+        }
+        .experience-tips li {
+            margin-bottom: 10px; padding-left: 8px;
+        }
+        .experience-tips li:last-child { margin-bottom: 0; }
+        .diagram { text-align: center; margin: 22px 0; overflow-x: auto; }
+        .diagram svg { max-width: 100%; height: auto; }
+        @media (max-width: 860px) {
+            .container { grid-template-columns: 1fr; }
+            .sidebar { border-right: none; border-bottom: 2px solid #fdebb3; }
+            .main-content { padding: 22px 16px; }
+        }
+    </style>
+    <script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+
+<div class="double-border">
+<div class="container">
+    <div class="sidebar">
+        <h3>📚 课程目录</h3>
+        <ul class="chapter-list">
+            <li><a href="01.html">第1章节：异步Web框架演进与FastAPI定位</a></li>
+<li><a href="02.html">第2章节：类型提示与Pydantic模型基础</a></li>
+<li><a href="03.html" class="active">第3章节：路径操作装饰器与请求方法</a></li>
+<li><a href="04.html">第4章节：依赖注入机制与生命周期</a></li>
+<li><a href="05.html">第5章节：异步特性与并发处理</a></li>
+<li><a href="06.html">第6章节：OpenAPI规范与自动文档生成</a></li>
+<li><a href="07.html">第7章节：请求体处理与数据校验</a></li>
+<li><a href="08.html">第8章节：响应模型与序列化策略</a></li>
+<li><a href="09.html">第9章节：错误处理与自定义异常</a></li>
+<li><a href="10.html">第10章节：中间件机制与请求拦截</a></li>
+<li><a href="11.html">第11章节：路由与APIRouter模块化</a></li>
+<li><a href="12.html">第12章节：配置管理与环境变量</a></li>
+<li><a href="13.html">第13章节：异步数据库集成SQLAlchemy</a></li>
+<li><a href="14.html">第14章节：认证与授权方案实现</a></li>
+<li><a href="15.html">第15章节：后台任务与任务队列</a></li>
+<li><a href="16.html">第16章节：WebSocket实时通信</a></li>
+<li><a href="17.html">第17章节：缓存策略与Redis集成</a></li>
+<li><a href="18.html">第18章节：测试驱动开发与pytest</a></li>
+<li><a href="19.html">第19章节：RESTful API设计原则与实现</a></li>
+<li><a href="20.html">第20章节：文件上传与处理优化</a></li>
+<li><a href="21.html">第21章节：日志系统与监控接入</a></li>
+<li><a href="22.html">第22章节：数据库迁移与Alembic实战</a></li>
+<li><a href="23.html">第23章节：异步HTTP客户端与外部API调用</a></li>
+<li><a href="24.html">第24章节：性能调优与并发压力测试</a></li>
+<li><a href="25.html">第25章节：微服务架构与FastAPI服务拆分</a></li>
+<li><a href="26.html">第26章节：Docker容器化部署与编排</a></li>
+<li><a href="27.html">第27章节：CI/CD流水线集成</a></li>
+<li><a href="28.html">第28章节：API网关与限流熔断</a></li>
+<li><a href="29.html">第29章节：安全加固与防护措施</a></li>
+<li><a href="30.html">第30章节：大型项目全流程实践</a></li>
+        </ul>
+    </div>
+    <div class="main-content">
+        <h2>第3章节：路径操作装饰器与请求方法</h2>
+        <h3>3.1 GET/POST/PUT/DELETE映射</h3>
+<p>咱们先从一个生活场景说起。你去一家餐厅吃饭，服务员能做的事情其实就那么几类：看菜单（只看不动）、点菜（新增一个订单）、改菜（把已经点的菜换掉）、退菜（取消订单）。你看，同样是&quot;跟餐厅打交道&quot;，但你的意图不一样，服务员处理的方式也不一样。</p>
+<p>HTTP 请求方法就是这套&quot;意图分类&quot;。浏览器或者客户端每次访问你的接口，都会带一个&quot;方法&quot;（method），告诉服务器我这次想干什么。FastAPI 里最常用的就是四个：GET、POST、PUT、DELETE。</p>
+<ul>
+<li><strong>GET</strong>：我要&quot;拿&quot;数据，不改变服务器上的东西。比如查文章列表、看用户详情。就像看菜单，看完菜单本身不会变。</li>
+<li><strong>POST</strong>：我要&quot;新建&quot;一条数据。比如发布一篇新文章、注册一个新用户。就像点了一道新菜，厨房里多了一份订单。</li>
+<li><strong>PUT</strong>：我要&quot;整体更新&quot;某条已有数据。比如把一篇文章的标题和正文全部替换掉。注意是&quot;整体替换&quot;，不是&quot;改一个字&quot;。</li>
+<li><strong>DELETE</strong>：我要&quot;删除&quot;某条数据。比如删掉一篇文章。</li>
+</ul>
+<p>在 FastAPI 里，这个映射关系特别直观，装饰器的名字就是方法名的小写：</p>
+<pre><code class="language-python">
+from fastapi import FastAPI
+
+app = FastAPI()
+
+@app.get(&quot;/articles&quot;)
+def list_articles():
+    return {&quot;msg&quot;: &quot;获取文章列表&quot;}
+
+@app.post(&quot;/articles&quot;)
+def create_article():
+    return {&quot;msg&quot;: &quot;新建文章&quot;}
+
+@app.put(&quot;/articles/1&quot;)
+def update_article():
+    return {&quot;msg&quot;: &quot;整体更新文章 1&quot;}
+
+@app.delete(&quot;/articles/1&quot;)
+def delete_article():
+    return {&quot;msg&quot;: &quot;删除文章 1&quot;}
+</code></pre>
+<p>你看，<code>@app.get</code> 对应 GET，<code>@app.post</code> 对应 POST，一目了然。这里有个新手特别容易踩的坑，我得提前说：</p>
+<div class="warning">⚠️ 避坑提醒：<code>@app.get(&quot;/articles&quot;)</code> 和 <code>@app.post(&quot;/articles&quot;)</code> 用的是<strong>同一个路径</strong>，但它们是两个不同的接口。这完全合法，FastAPI 靠&quot;路径 + 方法&quot;这一对组合来区分接口。所以别以为路径一样就冲突了。</div>
+<p>那实际开发中怎么选方法呢？我分享一个我自己的判断口诀，叫&quot;看不改、建用 POST、全改用 PUT、删用 DELETE&quot;：</p>
+<ul>
+<li>只是查询、展示、搜索，一律 GET。GET 还有个好处：可以被浏览器缓存、可以直接在地址栏敲出来测试。</li>
+<li>只要会在服务器上&quot;新增&quot;东西，用 POST。</li>
+<li>要&quot;整条替换&quot;已有资源，用 PUT。如果你只想改其中一两个字段，严格来说应该用 PATCH（局部更新），不过新手阶段先记住 PUT 就够了。</li>
+<li>删除用 DELETE。</li>
+</ul>
+<p>还有个小细节，很多人会问：&quot;我能不能全用 GET 或者全用 POST？&quot;技术上当然能跑，但这是很糟糕的习惯。因为很多中间层——比如 Nginx、CDN、浏览器——都会根据方法做缓存和幂等处理。GET 被认为是&quot;安全且幂等&quot;的（调用一百次结果一样），而 POST 不是。你把删除操作塞进 GET，就可能被浏览器预取或者爬虫误触发，把数据删了，这个事故我见过不止一次。</p>
+<p>另外，FastAPI 还提供了一个&quot;万能&quot;装饰器 <code>@app.api_route</code>，可以一次指定多个方法：</p>
+<pre><code class="language-python">
+@app.api_route(&quot;/ping&quot;, methods=[&quot;GET&quot;, &quot;POST&quot;])
+def ping():
+    return {&quot;pong&quot;: True}
+</code></pre>
+<p>不过日常开发里，我还是建议老老实实用 <code>@app.get</code>、<code>@app.post</code> 这些专用装饰器，语义清晰，别人读代码一眼就懂。</p>
+<h3>3.2 路径参数与查询参数</h3>
+<p>上一节咱们一直在用 <code>/articles/1</code> 这种路径，那个 <code>1</code> 就是<strong>路径参数</strong>。这一节咱们把&quot;路径参数&quot;和&quot;查询参数&quot;这两个概念彻底掰扯清楚，因为新手最容易混淆它们。</p>
+<p>还是用餐厅类比。假设你要点&quot;3 号桌的菜单&quot;，<code>/tables/3/menu</code> 里的 <code>3</code> 是路径的一部分，它决定了你访问的是&quot;哪一个资源&quot;，这就是路径参数。而你说&quot;我要看第 2 页、每页 10 条&quot;，<code>/menu?page=2&amp;size=10</code> 里 <code>?</code> 后面的 <code>page</code> 和 <code>size</code>，是在对&quot;这个资源&quot;做筛选、排序、分页，这就是查询参数。</p>
+<p><strong>路径参数</strong>在 FastAPI 里是这样写的，用花括号 <code>{}</code> 在路径里占位，然后在函数参数里同名接收：</p>
+<pre><code class="language-python">
+@app.get(&quot;/articles/{article_id}&quot;)
+def get_article(article_id: int):
+    return {&quot;article_id&quot;: article_id, &quot;type&quot;: type(article_id).__name__}
+</code></pre>
+<p>注意这里我加了类型标注 <code>article_id: int</code>。这就是 FastAPI 最爽的地方之一——它会自动帮你做类型转换和校验。你访问 <code>/articles/123</code>，<code>article_id</code> 拿到的就是整数 <code>123</code>，不是字符串 <code>&quot;123&quot;</code>。如果你访问 <code>/articles/abc</code>，FastAPI 会直接返回一个 422 错误，告诉你参数类型不对，你一行校验代码都不用写。</p>
+<p><strong>查询参数</strong>则更简单，函数参数里没有出现在路径花括号中的，FastAPI 就默认把它当查询参数：</p>
+<pre><code class="language-python">
+@app.get(&quot;/articles&quot;)
+def list_articles(page: int = 1, size: int = 10, keyword: str | None = None):
+    return {&quot;page&quot;: page, &quot;size&quot;: size, &quot;keyword&quot;: keyword}
+</code></pre>
+<p>你访问 <code>/articles?page=2&amp;size=20&amp;keyword=fastapi</code>，这几个值就自动填进去了。注意 <code>page: int = 1</code> 里的 <code>= 1</code> 是<strong>默认值</strong>：不传就用 1，传了就用你传的。而 <code>keyword: str | None = None</code> 表示这个参数可以不传，不传就是 <code>None</code>。这个&quot;有没有默认值&quot;决定了参数是必填还是选填，特别关键。</p>
+<div class="tip">💡 小技巧：查询参数默认都是选填的（因为有默认值）。如果你希望某个查询参数必填，就别给它默认值，写成 <code>page: int</code>，这样不传就会报 422。</div>
+<p>这里有个我踩过的坑，必须提醒你：</p>
+<div class="warning">⚠️ 避坑提醒：路径参数和查询参数<strong>同名</strong>时，路径参数优先。比如 <code>/articles/{article_id}</code> 里你又写了个 <code>article_id</code> 查询参数，FastAPI 会以路径里的为准，查询参数那个会被忽略。所以命名时尽量错开，别自己给自己挖坑。</div>
+<p>还有路径参数的顺序问题。如果有两个路由：</p>
+<pre><code class="language-python">
+@app.get(&quot;/articles/latest&quot;)
+def latest():
+    return {&quot;msg&quot;: &quot;最新文章&quot;}
+
+@app.get(&quot;/articles/{article_id}&quot;)
+def get_article(article_id: int):
+    return {&quot;article_id&quot;: article_id}
+</code></pre>
+<p>一定要把<strong>固定路径</strong> <code>/articles/latest</code> 写在<strong>动态路径</strong> <code>/articles/{article_id}</code> 前面。否则你访问 <code>/articles/latest</code> 时，FastAPI 会先匹配到 <code>{article_id}</code>，然后试图把 <code>&quot;latest&quot;</code> 转成 int，直接 422 报错。这个顺序问题在真实项目里非常常见，尤其是做&quot;最新&quot;&quot;热门&quot;&quot;推荐&quot;这类特殊路径时。</p>
+<p>咱们用一张图把两者的区别理一理：</p>
+<div class="diagram">
+<svg viewBox="0 0 800 260" xmlns="http://www.w3.org/2000/svg">
+  <rect x="30" y="20" width="740" height="220" rx="12" fill="#F0F7FF" stroke="#4A90D9" stroke-width="2"/>
+  <text x="400" y="52" text-anchor="middle" fill="#1A3A5C" font-size="20" font-weight="bold">路径参数 vs 查询参数</text>
+
+  <rect x="60" y="80" width="320" height="130" rx="8" fill="#E8F4E8" stroke="#2E7D32" stroke-width="1.5"/>
+  <text x="220" y="110" text-anchor="middle" fill="#2E7D32" font-size="17" font-weight="bold">路径参数</text>
+  <text x="220" y="140" text-anchor="middle" fill="#333" font-size="14">/articles/123</text>
+  <text x="220" y="168" text-anchor="middle" fill="#555" font-size="13">定位"哪一个"资源</text>
+  <text x="220" y="192" text-anchor="middle" fill="#555" font-size="13">写在花括号 {} 里</text>
+
+  <rect x="420" y="80" width="320" height="130" rx="8" fill="#FFF3E0" stroke="#EF6C00" stroke-width="1.5"/>
+  <text x="580" y="110" text-anchor="middle" fill="#EF6C00" font-size="17" font-weight="bold">查询参数</text>
+  <text x="580" y="140" text-anchor="middle" fill="#333" font-size="14">/articles?page=2&amp;size=10</text>
+  <text x="580" y="168" text-anchor="middle" fill="#555" font-size="13">对资源做筛选/分页</text>
+  <text x="580" y="192" text-anchor="middle" fill="#555" font-size="13">问号 ? 后面，用 &amp; 连接</text>
+</svg>
+</div>
+<p>最后给你一个我个人的实战经验清单，帮助你快速判断该用哪种参数：</p>
+<ul>
+<li>参数用来<strong>唯一确定一条资源</strong>（ID、用户名、订单号）→ 用路径参数。</li>
+<li>参数用来<strong>过滤、排序、分页、搜索</strong> → 用查询参数。</li>
+<li>参数<strong>可能为空、可以不传</strong> → 用查询参数，给个默认值。</li>
+<li>参数<strong>必须存在、缺了就没法定位</strong> → 用路径参数，并且加上类型标注。</li>
+</ul>
+<p>记住这个清单，你 90% 的路由设计都不会出错。</p>
+<h3>3.3 装饰器参数：状态码、标签、描述</h3>
+<p>前面两节咱们把&quot;方法&quot;和&quot;参数&quot;搞定了，这一节来说装饰器里那些&quot;附加属性&quot;。你还记得咱们一直写的 <code>@app.get(&quot;/articles&quot;)</code> 吗？括号里除了路径，其实还能塞很多东西。这些参数不改变接口的业务逻辑，但能让你的 API 文档更专业、更清晰。</p>
+<p>先说说最常用的<strong>状态码</strong> <code>status_code</code>。HTTP 状态码是服务器返回给客户端的一个三位数字，告诉对方&quot;这次请求结果怎么样&quot;。最熟悉的就是 200（成功）和 404（找不到）。FastAPI 默认成功时返回 200，但新建资源时，按规范应该返回 <strong>201 Created</strong>。你可以这样指定：</p>
+<pre><code class="language-python">
+from fastapi import FastAPI, status
+
+app = FastAPI()
+
+@app.post(&quot;/articles&quot;, status_code=status.HTTP_201_CREATED)
+def create_article():
+    return {&quot;msg&quot;: &quot;文章创建成功&quot;}
+</code></pre>
+<p>这里我用了 <code>status.HTTP_201_CREATED</code> 这个常量，比直接写 <code>201</code> 更好，因为常量名自带解释，别人一看就懂。FastAPI 把常用状态码都封装在 <code>fastapi.status</code> 里了，强烈建议用常量而不是魔法数字。</p>
+<div class="tip">💡 小技巧：状态码只在&quot;成功路径&quot;上生效。如果函数里抛出了异常（比如 404），FastAPI 会按异常走对应的状态码，不会用你这里设的 <code>status_code</code>。所以别指望它能覆盖错误场景。</div>
+<p>接下来是<strong>标签</strong> <code>tags</code>。当你的项目接口多了，自动生成的文档页（就是那个 <code>/docs</code> 页面）会按标签分组，像书签一样。你可以给接口打标签：</p>
+<pre><code class="language-python">
+@app.get(&quot;/articles&quot;, tags=[&quot;文章管理&quot;])
+def list_articles():
+    return []
+
+@app.post(&quot;/articles&quot;, tags=[&quot;文章管理&quot;])
+def create_article():
+    return {}
+
+@app.get(&quot;/users&quot;, tags=[&quot;用户管理&quot;])
+def list_users():
+    return []
+</code></pre>
+<p>这样在 <code>/docs</code> 里，&quot;文章管理&quot;和&quot;用户管理&quot;就会分成两个可折叠的组，找接口特别快。我的习惯是按业务模块打标签，一个模块一个标签，不要一个接口打一堆标签，那样文档反而乱。</p>
+<p>最后是<strong>描述</strong> <code>summary</code> 和 <code>description</code>。这两个参数就是给接口写&quot;说明书&quot;的：</p>
+<ul>
+<li><code>summary</code>：一句话简介，显示在文档里接口那一行的标题位置。</li>
+<li><code>description</code>：详细说明，支持 Markdown，可以写参数含义、使用场景、注意事项。</li>
+</ul>
+<pre><code class="language-python">
+@app.get(
+    &quot;/articles&quot;,
+    tags=[&quot;文章管理&quot;],
+    summary=&quot;获取文章列表&quot;,
+    description=&quot;支持分页。`page` 从 1 开始，`size` 最大 100。&quot;,
+)
+def list_articles(page: int = 1, size: int = 10):
+    return {&quot;page&quot;: page, &quot;size&quot;: size}
+</code></pre>
+<p>你看，<code>description</code> 里我用了反引号包住参数名，渲染出来就是代码样式。你甚至可以在里面写列表、贴示例，前端同学看文档就能对接，省下大量沟通成本。</p>
+<p>这里有几个我实战中总结的经验，直接给你：</p>
+<ul>
+<li><strong>状态码别乱用</strong>：创建用 201，删除成功但无内容返回用 204，普通查询和更新用 200。别所有接口都 200，前端没法靠状态码区分结果。</li>
+<li><strong>标签按模块分，别按方法分</strong>：别搞&quot;GET 接口&quot;&quot;POST 接口&quot;这种标签，没意义。按&quot;订单&quot;&quot;支付&quot;&quot;用户&quot;这种业务维度分才实用。</li>
+<li><strong>summary 一定要写</strong>：哪怕就几个字。文档里一堆没标题的接口，找起来像大海捞针。</li>
+<li><strong>description 里写清楚&quot;坑&quot;</strong>：比如某个参数单位是秒还是毫秒、分页上限是多少，这些最容易对接出错的地方，写进描述里能救很多人。</li>
+</ul>
+<div class="warning">⚠️ 避坑提醒：<code>tags</code>、<code>summary</code>、<code>description</code> 这些参数<strong>只影响文档展示</strong>，不影响接口实际运行。别以为写了 <code>description</code> 就自动做了参数校验，校验还是靠类型标注和 Pydantic 模型。文档是&quot;给人看的&quot;，校验是&quot;给程序守门的&quot;，两码事。</div>
+<p>还有个容易忽略的点：装饰器参数是可以和路径参数、查询参数<strong>一起用</strong>的，互不干扰。你完全可以写一个带 <code>status_code</code>、<code>tags</code>、<code>summary</code>，同时又有路径参数和查询参数的接口，各管各的，非常清爽。</p>
+<p>到这里，路径操作装饰器的三块拼图——方法映射、参数类型、装饰器属性——你就都掌握了。下一章咱们会讲请求体，那时候你会看到装饰器还能配合 Pydantic 模型玩出更多花样。先把这节的内容在编辑器里敲一遍，跑起来看看 <code>/docs</code> 页面的变化，比光看强十倍。</p>
+        <div class="highlight"><p><strong>本章节小结：</strong>到这里，路径操作装饰器的三块拼图——方法映射、参数类型、装饰器属性——你就都掌握了。下一章咱们会讲请求体，那时候你会看到装饰器还能配合 Pydantic 模型玩出更多花样。先把这节的内容在编辑器里敲一遍，跑起来看看 <code>/docs</code> 页面的变化，比光看强十倍。</p></div>
+        <div class="kp-reco">
+        <div class="kp-reco-title">📚 本章节相关系列课推荐</div>
+        <div class="kp-chip-row">
+            <button type="button" class="kp-chip" data-idx="0"><span class="chip-kp">《FastAPI路径操作装饰器与请求方法路由设计全攻略》</span><span class="chip-cta"><span class="cta-hand">👉</span><span class="cta-text">点击查看系列课的20门课程标题</span></span></button>
+        </div>
+        <div class="kp-reco-reason"><div class="reason-head">💡 本系列课推荐理由</div><div class="reason-body"><div class="reason-para">本章带你认识了路径操作装饰器如何映射GET/POST等请求方法，但仅凭这些还无法设计出符合RESTful规范、参数校验严谨且文档清晰的生产级API。</div><div class="reason-para">这套系列课将带你从路由映射的底层逻辑出发，系统掌握路径与查询参数的设计技巧、装饰器状态码与标签的工程化配置，让你能独立构建出接口清晰、错误处理完善、文档自动生成的API服务。学完你将从会写简单接口，进阶到能交付可维护、可扩展的Web后端路由架构。</div></div></div>
+    </div>
+<div class="series-modal" id="series-modal">
+    <div class="series-modal-dialog">
+        <div class="series-modal-header">
+            <h3 id="series-modal-title">系列课目录</h3>
+            <button type="button" class="series-modal-close" id="series-modal-close">✕</button>
+        </div>
+        <div class="series-modal-body" id="series-modal-body"></div>
+        <div class="series-modal-footer">
+            <button type="button" class="series-copy-all" id="series-copy-all"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path></svg>点击一键复制系列课全部标题</button>
+            <div class="series-buy-lead">将系列课标题发给我们，购买相应系列课</div>
+            <div class="series-buy-note">系列课原价198元（9.9元×20门=198元），打包5折购买，仅售 99元（立省一半）</div>
+        </div>
+    </div>
+</div>
+<div class="copy-toast" id="copy-toast"></div>
+<script type="application/json" id="series-reco-data">[{"kp": "FastAPI路径操作装饰器与请求方法路由设计全攻略", "industry": "", "titles": ["FastAPI路由映射与请求方法快速上手", "路径参数与查询参数传递轻松入门", "装饰器状态码与标签配置零基础入门", "RESTful接口设计原则快速入门", "FastAPI请求方法语义与幂等性轻松上手", "路径操作装饰器参数设置零基础上手", "路径参数类型转换与校验从入门到精通", "查询参数默认值与必填逻辑深度解析", "装饰器响应状态码与错误处理核心解析", "路由标签与接口分组管理全面详解", "路径操作装饰器依赖注入集成详解", "请求体与路径参数混合使用深度剖析", "OpenAPI文档自动生成与定制核心剖析", "路由冲突与路径匹配顺序排查实战", "状态码误用与异常响应修复案例实战", "查询参数校验失败诊断与避坑落地实战", "路径参数安全风险与输入过滤专项实战", "多请求方法接口版本兼容实战演练", "高并发下路由性能调优与缓存策略实战详解", "全链路RESTfulAPI设计与部署综合实战"], "levels": ["入门", "入门", "入门", "入门", "入门", "入门", "进阶", "进阶", "进阶", "进阶", "进阶", "进阶", "进阶", "实战", "实战", "实战", "实战", "实战", "实战", "实战"], "outcome": "学完能够熟练使用FastAPI路径操作装饰器定义RESTful路由，正确区分并校验路径参数与查询参数，合理配置状态码与标签生成规范API文档，并具备排查路由冲突与优化接口设计的能力。", "course": "Web框架FastAPI核心概念通识", "lesson": 3}]</script>
+<script>(function(){
+  var dataEl = document.getElementById('series-reco-data');
+  var reco = [];
+  try { reco = JSON.parse(dataEl.textContent); } catch (e) { reco = []; }
+  var modal = document.getElementById('series-modal');
+  var titleEl = document.getElementById('series-modal-title');
+  var bodyEl = document.getElementById('series-modal-body');
+  var copyAllBtn = document.getElementById('series-copy-all');
+  var toast = document.getElementById('copy-toast');
+  if (!modal) return;
+  var currentIdx = null;
+  function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  function openModal(){ modal.classList.add('open'); document.body.style.overflow = 'hidden'; }
+  function closeModal(){ modal.classList.remove('open'); document.body.style.overflow = ''; }
+  function openKp(i){
+    if (!reco[i]) return;
+    currentIdx = i;
+    var entry = reco[i];
+    var srcTxt = '';
+    if (entry.course) {
+      srcTxt = '课程来源：《' + esc(entry.course) + '》'
+             + (entry.lesson ? ('第' + entry.lesson + '章节') : '');
+    }
+    titleEl.innerHTML = '<span class="series-modal-kp">' + esc(entry.kp) + '</span>'
+                      + '<span class="series-modal-sub">' + srcTxt + '</span>';
+    var items = '';
+    if (entry.outcome) {
+      items += '<div class="series-outcome">'
+             + '<div class="series-outcome-head">🎯 本系列课学习收获</div>'
+             + '<div class="series-outcome-body">' + esc(entry.outcome) + '</div>'
+             + '</div>';
+    }
+    for (var j = 0; j < entry.titles.length; j++) {
+      var lvl = (entry.levels && entry.levels[j]) ? entry.levels[j] : '';
+      var lvlCls = lvl === '入门' ? 'lvl-intro' : (lvl === '进阶' ? 'lvl-adv' : (lvl === '实战' ? 'lvl-prac' : ''));
+      items += '<div class="series-title-item"><span class="idx">' + (j+1) + '</span>'
+             + '<span class="t">' + esc(entry.titles[j]) + '</span>'
+             + (lvlCls ? '<span class="lvl ' + lvlCls + '">' + esc(lvl) + '</span>' : '')
+             + '</div>';
+    }
+    bodyEl.innerHTML = items;
+    openModal();
+  }
+  document.querySelectorAll('.kp-chip').forEach(function(c){
+    c.addEventListener('click', function(){ openKp(parseInt(c.getAttribute('data-idx'), 10)); });
+  });
+  var closeBtn = document.getElementById('series-modal-close');
+  if (closeBtn) closeBtn.addEventListener('click', closeModal);
+  modal.addEventListener('click', function(e){ if (e.target === modal) closeModal(); });
+  document.addEventListener('keydown', function(e){ if (e.key === 'Escape') closeModal(); });
+  var toastTimer = null;
+  function showToast(msg){
+    toast.textContent = msg;
+    toast.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ toast.classList.remove('show'); }, 2400);
+  }
+  function copyText(text){
+    var n = text.split('\n').filter(function(l){ return l && l.indexOf('课程来源：') !== 0; }).length;
+    function fallback(){
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.top = '0';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+      showToast(ok ? '已复制 ' + n + ' 门课程标题' : '复制失败，请长按手动复制');
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function(){ showToast('已复制 ' + n + ' 门课程标题'); }).catch(fallback);
+    } else {
+      fallback();
+    }
+  }
+  if (copyAllBtn) copyAllBtn.addEventListener('click', function(){
+    if (currentIdx == null || !reco[currentIdx]) return;
+    var entry = reco[currentIdx];
+    // 行业领域前缀随标题回流，让后续生成目录/内容时能锁定行业、不偏离
+    var kpLabel = entry.industry ? (entry.industry + '：' + entry.kp) : entry.kp;
+    var lines = [];
+    // 首行「来源课程」标识：顾客发回来时即使被平台截断，也能定位到哪门课第几章
+    if (entry.course) {
+      lines.push('课程来源：《' + entry.course + '》' + (entry.lesson ? ('第' + entry.lesson + '章节') : ''));
+    }
+    for (var j = 0; j < entry.titles.length; j++) {
+      var lvl = (entry.levels && entry.levels[j]) ? entry.levels[j] : '';
+      lines.push('【' + kpLabel + '】【' + lvl + '】 ' + entry.titles[j]);
+    }
+    copyText(lines.join('\n'));
+  });
+})();</script>
+        <div class="footer-nav"> <a href="02.html">← 上一章节</a> <a href="index.html">📖 返回目录</a> <a href="04.html">下一章节 →</a> </div>
+        <div class="wechat-cta"><a href="https://docs.qq.com/doc/DUHdQUWdOdXJEQkJr" target="_blank">👉点击链接，获取课程延伸知识点</a></div>
+    </div>
+</div>
+</div>
+</body>
+</html>

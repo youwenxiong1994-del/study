@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>第21章节：日志系统与监控接入</title>
+    <style>
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body {
+            background: linear-gradient(135deg, #e8f4f8 0%, #d1e9f0 100%);
+            font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+            padding: 20px;
+        }
+        .double-border {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: #ffffff;
+            border: 2px solid #f1c40f;
+            border-radius: 24px;
+            box-shadow: 0 20px 30px -15px rgba(0,0,0,0.2), inset 0 1px 0 0 #fff8e0;
+            overflow: hidden;
+        }
+        .container {
+            display: grid;
+            grid-template-columns: 260px minmax(0, 1fr);
+            gap: 0;
+        }
+        .sidebar {
+            background: #fefcf5;
+            border-right: 2px solid #fdebb3;
+            padding: 24px 16px;
+        }
+        .sidebar h3 {
+            font-size: 1.4rem;
+            color: #b45f06;
+            border-left: 5px solid #f39c12;
+            padding-left: 15px;
+            margin-bottom: 25px;
+        }
+        .chapter-list {
+            list-style: none;
+        }
+        .chapter-list li {
+            margin-bottom: 6px;
+        }
+        .chapter-list a {
+            display: block;
+            padding: 8px 12px;
+            text-decoration: none;
+            color: #2c3e50;
+            border-radius: 12px;
+            transition: all 0.2s;
+            font-weight: 500;
+        }
+        .chapter-list a:hover {
+            background: #fdebd0;
+            transform: translateX(3px);
+        }
+        .chapter-list .active {
+            background: #3b82f6;
+            color: white;
+            box-shadow: 0 2px 5px rgba(59,130,246,0.3);
+        }
+        .main-content {
+            padding: 30px 35px;
+            background: white;
+        }
+        .footer-nav {
+            margin-top: 45px;
+            padding-top: 20px;
+            border-top: 2px solid #f0e6d2;
+            display: flex;
+            justify-content: space-between;
+        }
+        .footer-nav a {
+            padding: 8px 24px;
+            background: #f1f5f9;
+            text-decoration: none;
+            color: #1e40af;
+            border-radius: 40px;
+            font-weight: 500;
+            transition: 0.2s;
+        }
+        .footer-nav a:hover {
+            background: #e2e8f0;
+            transform: translateY(-2px);
+        }
+        .wechat-cta {
+            background: linear-gradient(135deg, #3b82f6, #2563eb);
+            border: none;
+            border-radius: 14px;
+            padding: 18px 24px;
+            margin: 24px 0;
+            text-align: center;
+            font-size: 1.15rem;
+            color: #ffffff;
+            font-weight: 700;
+            box-shadow: 0 4px 20px rgba(37, 99, 235, 0.45), 0 1px 3px rgba(0,0,0,0.1);
+            letter-spacing: 0.5px;
+        }
+        .wechat-cta a {
+            color: inherit;
+            text-decoration: none;
+        }
+        .wechat-cta a:hover {
+            text-decoration: underline;
+        }
+        
+        /* 系列课推荐（章节底部相关知识点 + 弹窗） */
+        .kp-reco {
+            margin: 24px 0;
+            padding: 20px 22px;
+            background: linear-gradient(135deg, #fff8ed, #fef3e0);
+            border: 1.5px solid #f5c96b;
+            border-radius: 16px;
+        }
+        .kp-reco-title {
+            font-size: 1.1rem;
+            font-weight: 800;
+            color: #92400e;
+            margin-bottom: 6px;
+            text-align: center;
+        }
+        .kp-reco-sub {
+            font-size: 0.85rem;
+            color: #a16207;
+            margin-bottom: 16px;
+            line-height: 1.5;
+            text-align: center;
+        }
+        .kp-chip-row {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 10px;
+        }
+        .kp-chip {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            min-width: 260px;
+            max-width: 720px;
+            padding: 14px 22px;
+            background: #ffffff;
+            border: 1.5px solid #f0b429;
+            border-radius: 14px;
+            color: #92400e;
+            cursor: pointer;
+            font-family: inherit;
+            transition: all 0.15s;
+            text-align: center;
+        }
+        .kp-chip:hover {
+            background: #fef3c7;
+            transform: translateY(-1px);
+            box-shadow: 0 6px 16px rgba(240,180,41,0.28);
+        }
+        .kp-chip .chip-kp {
+            font-size: 1.05rem;
+            font-weight: 700;
+            color: #92400e;
+            line-height: 1.4;
+            overflow-wrap: anywhere;
+            word-break: break-word;
+        }
+        .kp-chip .chip-cta {
+            font-size: 0.82rem;
+            color: #b45309;
+            font-weight: 600;
+        }
+        /* 手势图标持续动效：左右往返轻推，连续循环 */
+        .kp-chip .cta-hand {
+            display: inline-block;
+            font-size: 1.8em;
+            margin-right: 10px;
+            vertical-align: middle;
+            animation: hand-tap 1.2s ease-in-out infinite;
+            will-change: transform;
+        }
+        @keyframes hand-tap {
+            0%, 100% { transform: translateX(0); }
+            50%      { transform: translateX(7px); }
+        }
+        /* 文字相对手势下移 3px，视觉中线对齐 */
+        .kp-chip .cta-text {
+            position: relative;
+            top: 3px;
+        }
+        .kp-reco-hint {
+            margin-top: 12px;
+            font-size: 0.82rem;
+            color: #b45309;
+            font-weight: 600;
+        }
+        .kp-reco-reason {
+            margin-top: 16px;
+            background: #f0fdf4;
+            border: 1px solid #bbf7d0;
+            border-left: 3px solid #22c55e;
+            border-radius: 10px;
+            padding: 12px 16px;
+            line-height: 1.7;
+        }
+        .kp-reco-reason .reason-head {
+            font-size: 0.88rem;
+            font-weight: 700;
+            color: #166534;
+            margin-bottom: 6px;
+        }
+        .kp-reco-reason .reason-body {
+            font-size: 0.85rem;
+            color: #166534;
+        }
+        .kp-reco-reason .reason-para {
+            margin-bottom: 8px;
+        }
+        .kp-reco-reason .reason-para:last-child {
+            margin-bottom: 0;
+        }
+        .series-modal {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.5);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+            padding: 20px;
+        }
+        .series-modal.open { display: flex; }
+        .series-modal-dialog {
+            background: #fff;
+            border-radius: 20px;
+            max-width: 600px;
+            width: 100%;
+            max-height: 85vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            box-shadow: 0 24px 60px rgba(0,0,0,0.3);
+        }
+        .series-modal-header {
+            position: relative;
+            padding: 18px 22px;
+            border-bottom: 1px solid #fdebb3;
+            background: #fffbeb;
+        }
+        .series-modal-header h3 {
+            margin: 0;
+            text-align: center;
+            line-height: 1.4;
+            padding: 0 40px;
+        }
+        .series-modal-kp {
+            display: block;
+            font-size: 1.05rem;
+            color: #92400e;
+            font-weight: 800;
+            overflow-wrap: anywhere;
+            word-break: break-word;
+        }
+        .series-modal-sub {
+            display: block;
+            margin-top: 4px;
+            font-size: 0.78rem;
+            color: #a1917c;
+            font-weight: 400;
+        }
+        .series-modal-close {
+            position: absolute;
+            top: 14px;
+            right: 16px;
+            border: none;
+            background: #fdebb3;
+            color: #92400e;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            font-size: 1rem;
+            cursor: pointer;
+            font-weight: 700;
+            line-height: 1;
+        }
+        .series-modal-close:hover { background: #f5c96b; }
+        .series-modal-body {
+            padding: 8px 14px;
+            overflow-y: auto;
+        }
+        .series-outcome {
+            margin: 6px 6px 12px;
+            background: #f0fdf4;
+            border: 1px solid #bbf7d0;
+            border-left: 3px solid #22c55e;
+            border-radius: 10px;
+            padding: 12px 14px;
+            line-height: 1.6;
+        }
+        .series-outcome .series-outcome-head {
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: #166534;
+            margin-bottom: 4px;
+        }
+        .series-outcome .series-outcome-body {
+            font-size: 0.85rem;
+            color: #166534;
+        }
+        .series-title-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 11px 12px;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: background 0.15s;
+            border-bottom: 1px dashed #f5e6c8;
+        }
+        .series-title-item:last-child { border-bottom: none; }
+        .series-title-item:hover { background: #fff7e0; }
+        .series-title-item .idx {
+            flex-shrink: 0;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: #fef3c7;
+            color: #b45309;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.75rem;
+            font-weight: 700;
+        }
+        .series-title-item .t {
+            flex: 1;
+            min-width: 0;
+            font-size: 0.92rem;
+            color: #2c3e50;
+            font-weight: 500;
+            line-height: 1.35;
+        }
+        .series-title-item .tag {
+            flex-shrink: 0;
+            font-size: 0.7rem;
+            color: #16a34a;
+            background: #dcfce7;
+            border-radius: 6px;
+            padding: 2px 7px;
+            font-weight: 700;
+        }
+        .series-title-item .lvl {
+            flex-shrink: 0;
+            font-size: 0.72rem;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 999px;
+            margin-left: 4px;
+            white-space: nowrap;
+        }
+        .series-title-item .lvl-intro { color: #15803d; background: #dcfce7; }
+        .series-title-item .lvl-adv { color: #1d4ed8; background: #dbeafe; }
+        .series-title-item .lvl-prac { color: #c2410c; background: #ffedd5; }
+        .series-title-item .copy-icon { color: #d1a24a; font-size: 0.9rem; flex-shrink: 0; }
+        .series-modal-footer {
+            padding: 16px 22px;
+            border-top: 1px solid #fdebb3;
+            background: #fffbeb;
+            text-align: center;
+        }
+        .series-copy-all {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            width: 100%;
+            padding: 12px;
+            background: linear-gradient(135deg, #16a34a, #15803d);
+            color: #fff;
+            border: none;
+            border-radius: 999px;
+            font-weight: 700;
+            font-size: 1rem;
+            cursor: pointer;
+            margin-bottom: 12px;
+            font-family: inherit;
+            box-shadow: 0 4px 14px rgba(22,163,74,0.35);
+            transition: all 0.15s;
+        }
+        .series-copy-all:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 8px 20px rgba(22,163,74,0.45);
+            filter: brightness(1.06);
+        }
+        .series-copy-all svg {
+            flex: 0 0 auto;
+        }
+        .series-buy-lead {
+            font-weight: 700;
+            font-size: 0.92rem;
+            color: #c2410c;
+        }
+        .series-buy-note {
+            margin-top: 8px;
+            font-size: 0.8rem;
+            color: #a16207;
+        }
+        .copy-toast {
+            position: fixed;
+            left: 50%;
+            bottom: 40px;
+            transform: translateX(-50%) translateY(20px);
+            background: #1f2937;
+            color: #fff;
+            padding: 10px 22px;
+            border-radius: 999px;
+            font-size: 0.9rem;
+            opacity: 0;
+            transition: all 0.25s;
+            pointer-events: none;
+            z-index: 10000;
+            max-width: 86vw;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+        }
+        .copy-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+        h2 { color: #1e3a8a; border-left: 6px solid #f59e0b; padding-left: 15px; margin: 20px 0 15px; }
+        h3 { color: #2c3e50; margin: 20px 0 10px; }
+        h4 { color: #555; margin: 18px 0 8px; font-size: 1.05em; border-left: 3px solid #ccc; padding-left: 10px; }
+        p { margin-bottom: 14px; }
+        ul, ol { margin-bottom:14px; padding-left:1.5em; }
+        li { margin-bottom:6px; }
+        strong { color: #b45f06; }
+        code {
+            background: #fef9c3; color: #92400e; font-family: 'JetBrains Mono', 'Consolas', monospace;
+            padding: 1px 7px; border-radius: 4px; font-size: 0.9em;
+        }
+        pre {
+            background: #2d2f36; color: #f8f8f2; padding: 15px; border-radius: 12px;
+            overflow-x: auto; font-family: 'JetBrains Mono', monospace; margin: 15px 0;
+        }
+        pre code {
+            background: none; color: inherit; padding: 0; border-radius: 0; font-size: inherit;
+        }
+        table {
+            width: 100%; border-collapse: collapse; margin: 15px 0; background: #fefce8;
+        }
+        th, td {
+            border: 1px solid #fcd34d; padding: 10px; text-align: left;
+        }
+        th { background: #fffbeb; }
+        .tip, .warning, .highlight {
+            padding: 12px 18px; border-radius: 16px; margin: 15px 0;
+        }
+        .tip { background: #e0f2fe; border-left: 6px solid #0ea5e9; }
+        .warning { background: #fee2e2; border-left: 6px solid #ef4444; }
+        .highlight { background: #fef9c3; border: 1px solid #facc15; }
+        .experience-tips {
+            list-style: none; padding: 12px 18px; margin: 15px 0;
+            background: #f0fdf4; border-left: 6px solid #22c55e;
+            border-radius: 16px;
+        }
+        .experience-tips li {
+            margin-bottom: 10px; padding-left: 8px;
+        }
+        .experience-tips li:last-child { margin-bottom: 0; }
+        .diagram { text-align: center; margin: 22px 0; overflow-x: auto; }
+        .diagram svg { max-width: 100%; height: auto; }
+        @media (max-width: 860px) {
+            .container { grid-template-columns: 1fr; }
+            .sidebar { border-right: none; border-bottom: 2px solid #fdebb3; }
+            .main-content { padding: 22px 16px; }
+        }
+    </style>
+    <script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+
+<div class="double-border">
+<div class="container">
+    <div class="sidebar">
+        <h3>📚 课程目录</h3>
+        <ul class="chapter-list">
+            <li><a href="01.html">第1章节：异步Web框架演进与FastAPI定位</a></li>
+<li><a href="02.html">第2章节：类型提示与Pydantic模型基础</a></li>
+<li><a href="03.html">第3章节：路径操作装饰器与请求方法</a></li>
+<li><a href="04.html">第4章节：依赖注入机制与生命周期</a></li>
+<li><a href="05.html">第5章节：异步特性与并发处理</a></li>
+<li><a href="06.html">第6章节：OpenAPI规范与自动文档生成</a></li>
+<li><a href="07.html">第7章节：请求体处理与数据校验</a></li>
+<li><a href="08.html">第8章节：响应模型与序列化策略</a></li>
+<li><a href="09.html">第9章节：错误处理与自定义异常</a></li>
+<li><a href="10.html">第10章节：中间件机制与请求拦截</a></li>
+<li><a href="11.html">第11章节：路由与APIRouter模块化</a></li>
+<li><a href="12.html">第12章节：配置管理与环境变量</a></li>
+<li><a href="13.html">第13章节：异步数据库集成SQLAlchemy</a></li>
+<li><a href="14.html">第14章节：认证与授权方案实现</a></li>
+<li><a href="15.html">第15章节：后台任务与任务队列</a></li>
+<li><a href="16.html">第16章节：WebSocket实时通信</a></li>
+<li><a href="17.html">第17章节：缓存策略与Redis集成</a></li>
+<li><a href="18.html">第18章节：测试驱动开发与pytest</a></li>
+<li><a href="19.html">第19章节：RESTful API设计原则与实现</a></li>
+<li><a href="20.html">第20章节：文件上传与处理优化</a></li>
+<li><a href="21.html" class="active">第21章节：日志系统与监控接入</a></li>
+<li><a href="22.html">第22章节：数据库迁移与Alembic实战</a></li>
+<li><a href="23.html">第23章节：异步HTTP客户端与外部API调用</a></li>
+<li><a href="24.html">第24章节：性能调优与并发压力测试</a></li>
+<li><a href="25.html">第25章节：微服务架构与FastAPI服务拆分</a></li>
+<li><a href="26.html">第26章节：Docker容器化部署与编排</a></li>
+<li><a href="27.html">第27章节：CI/CD流水线集成</a></li>
+<li><a href="28.html">第28章节：API网关与限流熔断</a></li>
+<li><a href="29.html">第29章节：安全加固与防护措施</a></li>
+<li><a href="30.html">第30章节：大型项目全流程实践</a></li>
+        </ul>
+    </div>
+    <div class="main-content">
+        <h2>第21章节：日志系统与监控接入</h2>
+        <h3>21.1 结构化日志配置</h3>
+<p>咱们先聊一个很现实的问题：你的 FastAPI 服务上线之后，出了问题怎么查？很多同学第一反应是 <code>print()</code>，本地跑没问题，一上容器就傻眼了——print 出来的东西散落在 stdout 里，没有时间、没有请求 ID、没有级别，日志平台一采集，全是一堆没法检索的纯文本。这就是为什么咱们要讲<strong>结构化日志</strong>（Structured Logging）。</p>
+<p>所谓结构化日志，简单说就是：日志不再是给人读的一句话，而是一条可以被机器解析的记录，通常以 JSON 格式输出，每个字段都有明确的 key。比如传统日志长这样：</p>
+<pre><code class="language-">2024-05-01 10:00:00 INFO user login success uid=123</code></pre>
+<p>而结构化日志长这样：</p>
+<pre><code class="language-json">{&quot;timestamp&quot;: &quot;2024-05-01T10:00:00Z&quot;, &quot;level&quot;: &quot;INFO&quot;, &quot;logger&quot;: &quot;app.auth&quot;, &quot;message&quot;: &quot;user login success&quot;, &quot;user_id&quot;: 123, &quot;request_id&quot;: &quot;a1b2c3&quot;}</code></pre>
+<p>区别在哪？前者你要用正则去抠 <code>uid=123</code>，后者直接 <code>user_id</code> 字段就能过滤、聚合、画图。这就是结构化日志最大的价值。</p>
+<p>在 FastAPI 里，咱们一般用 Python 标准库 <code>logging</code> 配合 <code>structlog</code> 或者 <code>python-json-logger</code> 来做。我个人的偏好是 <code>structlog</code>，它和 <code>logging</code> 能无缝衔接，还能在开发环境输出彩色可读日志、生产环境输出 JSON。先看一个最小可用的配置：</p>
+<pre><code class="language-python">import logging
+import structlog
+
+structlog.configure(
+    processors=[
+        structlog.contextvars.merge_contextvars,
+        structlog.processors.add_log_level,
+        structlog.processors.TimeStamper(fmt=&quot;iso&quot;),
+        structlog.processors.JSONRenderer(),
+    ],
+    wrapper_class=structlog.make_filtering_bound_logger(logging.INFO),
+    logger_factory=structlog.PrintLoggerFactory(),
+)
+
+logger = structlog.get_logger()
+logger.info(&quot;user login success&quot;, user_id=123)</code></pre>
+<p>这里有几个点要解释一下。<code>processors</code> 是一条处理链，日志事件依次经过每个 processor 加工。<code>merge_contextvars</code> 会把上下文变量（后面讲请求 ID 时用得上）合并进来；<code>add_log_level</code> 加上级别字段；<code>TimeStamper</code> 加时间戳；最后 <code>JSONRenderer</code> 把整条记录序列化成 JSON。<code>wrapper_class</code> 决定了低于 INFO 的日志直接被过滤掉，连处理链都不进，性能更好。</p>
+<div class="warning"><strong>避坑提示</strong>：很多同学配了 <code>structlog</code> 就以为 <code>logging.getLogger()</code> 出来的日志也会变 JSON，其实不会。标准库的 logger 和 structlog 是两套东西。如果你用的第三方库（比如 SQLAlchemy、uvicorn）内部走的是标准库 logging，你得额外配置 <code>logging.basicConfig</code> 或者给 root logger 挂一个 JSON formatter，否则你的日志会是&quot;一半 JSON 一半纯文本&quot;的缝合怪。这个坑我踩过，排查了半天才发现是 uvicorn 自己的 access log 没走 structlog。</div>
+<p>再分享一个实战经验：<strong>日志里千万别塞大对象</strong>。有同学图省事，直接把整个 request body 或者 ORM 对象丢进日志，结果日志量爆炸，敏感字段（密码、token）也跟着泄露。正确做法是明确列出你要记录的字段，并且对敏感信息做脱敏。结构化的好处就在这里——字段是你主动挑的，可控。</p>
+<h3>21.2 日志级别与过滤</h3>
+<p>日志级别这事儿，看着简单，其实是最容易配错的地方。咱们先把标准库的五个级别捋一遍，从低到高：DEBUG、INFO、WARNING、ERROR、CRITICAL。级别是个&quot;门槛&quot;概念——你设成 INFO，那 DEBUG 就被拦在门外，INFO 及以上才放行。</p>
+<p>这里有个非常常见的误解：<strong>级别不是&quot;重要性排序&quot;，而是&quot;详尽程度排序&quot;</strong>。DEBUG 最啰嗦，CRITICAL 最严重。所以你在开发环境想看得细，设 DEBUG；生产环境为了性能和存储成本，一般设 INFO 甚至 WARNING。</p>
+<p>那每个级别到底该记什么？我给大家一个我团队里一直在用的约定：</p>
+<table>
+<tr><th>级别</th><th>使用场景</th><th>举例</th></tr>
+<tr><td>DEBUG</td><td>开发调试细节，生产默认关闭</td><td>缓存命中/未命中、SQL 参数、函数入参</td></tr>
+<tr><td>INFO</td><td>正常业务流程的关键节点</td><td>用户登录、订单创建、任务开始/结束</td></tr>
+<tr><td>WARNING</td><td>可恢复的异常、潜在问题</td><td>重试成功、降级触发、配置缺失用默认值</td></tr>
+<tr><td>ERROR</td><td>业务失败但服务还活着</td><td>支付失败、外部接口报错、未捕获异常</td></tr>
+<tr><td>CRITICAL</td><td>服务不可用级别</td><td>数据库连接池耗尽、关键依赖全挂</td></tr>
+</table>
+<div class="warning"><strong>避坑提示</strong>：我见过太多项目把所有异常都打成 ERROR，结果告警系统天天响，最后大家都麻木了，真正的故障反而被淹没。记住一句话：<strong>ERROR 应该是需要人来看的</strong>。如果一个错误你能自动恢复，那它就是 WARNING；如果它只是业务流程里的正常分支（比如用户密码输错），那它连 WARNING 都不算，INFO 足矣。</div>
+<p>接下来说<strong>过滤</strong>。光设级别还不够，真实项目里你往往需要更细的控制。Python logging 提供了 <code>Filter</code> 机制，你可以按 logger 名字、按字段做过滤。比如你不想让某个特别吵的第三方库刷屏：</p>
+<pre><code class="language-python">import logging
+
+logging.getLogger(&quot;urllib3&quot;).setLevel(logging.WARNING)
+logging.getLogger(&quot;sqlalchemy.engine&quot;).setLevel(logging.WARNING)</code></pre>
+<p>这招特别实用。像 <code>urllib3</code>、<code>botocore</code>、<code>httpx</code> 这些库在 DEBUG 级别下能把你日志刷爆，单独给它们提级是最省事的办法。</p>
+<p>再进阶一点，用 <code>dictConfig</code> 统一管理配置，比代码里到处 <code>setLevel</code> 清爽得多：</p>
+<pre><code class="language-python">from logging.config import dictConfig
+
+dictConfig({
+    &quot;version&quot;: 1,
+    &quot;disable_existing_loggers&quot;: False,
+    &quot;formatters&quot;: {
+        &quot;json&quot;: {&quot;()&quot;: &quot;pythonjsonlogger.jsonlogger.JsonFormatter&quot;}
+    },
+    &quot;handlers&quot;: {
+        &quot;console&quot;: {&quot;class&quot;: &quot;logging.StreamHandler&quot;, &quot;formatter&quot;: &quot;json&quot;}
+    },
+    &quot;loggers&quot;: {
+        &quot;app&quot;: {&quot;handlers&quot;: [&quot;console&quot;], &quot;level&quot;: &quot;INFO&quot;},
+        &quot;urllib3&quot;: {&quot;level&quot;: &quot;WARNING&quot;},
+    },
+    &quot;root&quot;: {&quot;handlers&quot;: [&quot;console&quot;], &quot;level&quot;: &quot;INFO&quot;},
+})</code></pre>
+<p>注意 <code>disable_existing_loggers: False</code> 这个参数，默认是 True，会把已经创建的 logger 全禁掉，经常导致&quot;我配置了但日志不出来&quot;的诡异问题。这个坑值得单独记一笔。</p>
+<p>还有一个容易被忽略的点：<strong>日志级别要和采样策略配合</strong>。高并发场景下，即使是 INFO 也可能产生海量日志。这时候可以在 handler 层面做采样，比如每 100 条只留 1 条，或者按请求 ID 哈希采样。structlog 里有现成的 <code>structlog.processors.ExceptionRenderer</code> 配合自定义 processor 就能做，思路是给每条日志算个随机数，小于阈值才放行。</p>
+<h3>21.3 集成Sentry等监控服务</h3>
+<p>日志解决的是&quot;事后查&quot;，监控解决的是&quot;事中知道&quot;。这俩是互补的，不是替代关系。日志告诉你发生了什么细节，监控告诉你&quot;现在出事了，快来看&quot;。这一节咱们聊怎么把 FastAPI 接进 Sentry 这类错误监控服务。</p>
+<p>先说说 Sentry 是干嘛的。它是一个错误追踪平台，你的应用抛异常时，SDK 会把异常堆栈、请求上下文、用户信息、环境变量（脱敏后）打包上报，然后在 Sentry 后台聚合成一个个 issue，还能配告警。它的核心价值是<strong>把散落在各台机器上的异常自动聚合并通知到人</strong>。</p>
+<p>FastAPI 接入 Sentry 非常简单，官方有 <code>sentry-sdk</code>：</p>
+<pre><code class="language-python">import sentry_sdk
+from sentry_sdk.integrations.fastapi import FastApiIntegration
+from sentry_sdk.integrations.starlette import StarletteIntegration
+
+sentry_sdk.init(
+    dsn=&quot;https://xxx@o0.ingest.sentry.io/0&quot;,
+    integrations=[
+        StarletteIntegration(transaction_style=&quot;endpoint&quot;),
+        FastApiIntegration(transaction_style=&quot;endpoint&quot;),
+    ],
+    traces_sample_rate=0.1,
+    environment=&quot;production&quot;,
+    release=&quot;myapp@1.2.3&quot;,
+)</code></pre>
+<p>几个参数得说清楚。<code>dsn</code> 是你的项目地址，从 Sentry 后台拿。<code>traces_sample_rate</code> 是性能追踪的采样率，0.1 表示 10% 的请求会做链路追踪，生产环境别设太高，不然成本和性能都吃不消。<code>environment</code> 和 <code>release</code> 特别重要——它们让你能在 Sentry 里按环境、按版本筛选问题，出故障时能快速定位&quot;是不是这次发版引入的&quot;。</p>
+<div class="warning"><strong>避坑提示</strong>：Sentry 默认会采集请求体、header、cookie。如果你的接口传密码、身份证、token，一定要配 <code>send_default_pii=False</code>（默认就是 False），并且显式用 <code>before_send</code> 钩子做脱敏。我见过有团队因为 Sentry 把用户手机号全量上报了，被安全审计点名，非常尴尬。</div>
+<pre><code class="language-python">def before_send(event, hint):
+    if &quot;request&quot; in event:
+        event[&quot;request&quot;].pop(&quot;data&quot;, None)
+        headers = event[&quot;request&quot;].get(&quot;headers&quot;, {})
+        headers.pop(&quot;Authorization&quot;, None)
+    return event
+
+sentry_sdk.init(dsn=&quot;...&quot;, before_send=before_send)</code></pre>
+<p>除了 Sentry，还有几个常见的选择，咱们对比一下：</p>
+<table>
+<tr><th>方案</th><th>定位</th><th>适合场景</th></tr>
+<tr><td>Sentry</td><td>错误追踪 + 性能监控</td><td>想要开箱即用的异常聚合和告警</td></tr>
+<tr><td>Prometheus + Grafana</td><td>指标监控</td><td>需要自定义业务指标、看趋势曲线</td></tr>
+<tr><td>OpenTelemetry</td><td>统一采集标准</td><td>想避免厂商锁定、做全链路追踪</td></tr>
+<tr><td>ELK / Loki</td><td>日志聚合检索</td><td>日志量大、需要复杂查询</td></tr>
+</table>
+<p>我的建议是：<strong>小团队先上 Sentry</strong>，成本低、见效快；<strong>规模上来后补 Prometheus 做指标</strong>，因为 Sentry 更擅长&quot;点&quot;（单个异常），不擅长&quot;面&quot;（QPS、延迟分布、错误率趋势）。两者配合，一个看异常详情，一个看整体健康度。</p>
+<p>那在 FastAPI 里怎么做业务层面的监控埋点呢？最实用的是中间件。比如你想统计每个接口的耗时和错误率：</p>
+<pre><code class="language-python">import time
+from fastapi import FastAPI, Request
+
+app = FastAPI()
+
+@app.middleware(&quot;http&quot;)
+async def monitor(request: Request, call_next):
+    start = time.perf_counter()
+    try:
+        response = await call_next(request)
+        status = response.status_code
+    except Exception:
+        status = 500
+        raise
+    finally:
+        duration = time.perf_counter() - start
+        # 这里上报到你的监控系统，duration 单位秒
+        logger.info(
+            &quot;http_request&quot;,
+            path=request.url.path,
+            method=request.method,
+            status=status,
+            duration_ms=round(duration * 1000, 2),
+        )
+    return response</code></pre>
+<p>这个中间件把每次请求的路径、方法、状态码、耗时都结构化记下来了。你可以把它同时送给日志系统和 Prometheus。注意 <code>call_next</code> 抛异常时也要记一笔，否则 500 的请求就漏统计了。</p>
+<p>最后分享一个我踩过的坑：<strong>别在中间件里做重活</strong>。有同学在中间件里同步调 Sentry 上报、写数据库，结果接口延迟翻倍。监控上报一定要异步、要采样、要有超时。Sentry SDK 本身是异步批量发送的，这块它做得不错；但如果是你自己写上报逻辑，记得用 <code>BackgroundTasks</code> 或者消息队列解耦，别让监控拖垮主业务。这是原则问题——<strong>监控是为了让服务更稳，不是让服务更慢</strong>。</p>
+        <div class="highlight"><p><strong>本章节小结：</strong>监控上报一定要异步、要采样、要有超时。Sentry SDK 本身是异步批量发送的，这块它做得不错；但如果是你自己写上报逻辑，记得用 <code>BackgroundTasks</code> 或者消息队列解耦，别让监控拖垮主业务。这是原则问题——<strong>监控是为了让服务更稳，不是让服务更慢</strong>。</p></div>
+        <div class="kp-reco">
+        <div class="kp-reco-title">📚 本章节相关系列课推荐</div>
+        <div class="kp-chip-row">
+            <button type="button" class="kp-chip" data-idx="0"><span class="chip-kp">《FastAPI结构化日志与监控接入实战演练》</span><span class="chip-cta"><span class="cta-hand">👉</span><span class="cta-text">点击查看系列课的20门课程标题</span></span></button>
+        </div>
+        <div class="kp-reco-reason"><div class="reason-head">💡 本系列课推荐理由</div><div class="reason-body"><div class="reason-para">本章教会了你在FastAPI中配置结构化日志、控制日志级别与过滤，并接入Sentry等监控服务，但真正落地时你会发现日志格式混乱、级别滥用、监控告警缺失，线上问题依然难以快速定位。</div><div class="reason-para">这套系列课从结构化日志的字段设计与格式规范讲起，逐步深入到多环境日志策略、异步上下文追踪、Sentry告警规则与性能监控，最后串联成端到端的可观测性方案。学完你能在真实项目中搭建出一套清晰、可维护、能快速排障的日志监控体系，让每一次异常都有迹可循。</div></div></div>
+    </div>
+<div class="series-modal" id="series-modal">
+    <div class="series-modal-dialog">
+        <div class="series-modal-header">
+            <h3 id="series-modal-title">系列课目录</h3>
+            <button type="button" class="series-modal-close" id="series-modal-close">✕</button>
+        </div>
+        <div class="series-modal-body" id="series-modal-body"></div>
+        <div class="series-modal-footer">
+            <button type="button" class="series-copy-all" id="series-copy-all"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path></svg>点击一键复制系列课全部标题</button>
+            <div class="series-buy-lead">将系列课标题发给我们，购买相应系列课</div>
+            <div class="series-buy-note">系列课原价198元（9.9元×20门=198元），打包5折购买，仅售 99元（立省一半）</div>
+        </div>
+    </div>
+</div>
+<div class="copy-toast" id="copy-toast"></div>
+<script type="application/json" id="series-reco-data">[{"kp": "FastAPI结构化日志与监控接入实战演练", "industry": "", "titles": ["FastAPI日志系统快速上手", "结构化日志字段设计零基础入门", "日志级别与过滤机制轻松入门", "Sentry监控接入快速入门", "日志格式规范与输出配置零基础上手", "多环境日志策略轻松上手", "结构化日志核心技能精讲", "日志级别动态调整与过滤机制深度解析", "Sentry错误追踪配置详解", "异步请求日志上下文传递核心剖析", "日志性能优化与采样策略核心解析", "监控告警规则配置深度剖析", "日志与监控数据关联分析从入门到精通", "日志级别滥用问题排查实战", "结构化日志字段缺失诊断案例实战", "Sentry告警风暴规避技巧项目实战", "异步任务日志丢失修复专项实战", "多服务日志聚合与检索落地实战", "全链路日志追踪与监控一体化综合实战", "FastAPI可观测性体系端到端实战演练"], "levels": ["入门", "入门", "入门", "入门", "入门", "入门", "进阶", "进阶", "进阶", "进阶", "进阶", "进阶", "进阶", "实战", "实战", "实战", "实战", "实战", "实战", "实战"], "outcome": "学完能够设计并实现FastAPI结构化日志规范，灵活配置日志级别与过滤器，集成Sentry实现错误追踪与性能监控，并构建端到端的可观测性方案，快速定位线上问题。", "course": "Web框架FastAPI核心概念通识", "lesson": 21}]</script>
+<script>(function(){
+  var dataEl = document.getElementById('series-reco-data');
+  var reco = [];
+  try { reco = JSON.parse(dataEl.textContent); } catch (e) { reco = []; }
+  var modal = document.getElementById('series-modal');
+  var titleEl = document.getElementById('series-modal-title');
+  var bodyEl = document.getElementById('series-modal-body');
+  var copyAllBtn = document.getElementById('series-copy-all');
+  var toast = document.getElementById('copy-toast');
+  if (!modal) return;
+  var currentIdx = null;
+  function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  function openModal(){ modal.classList.add('open'); document.body.style.overflow = 'hidden'; }
+  function closeModal(){ modal.classList.remove('open'); document.body.style.overflow = ''; }
+  function openKp(i){
+    if (!reco[i]) return;
+    currentIdx = i;
+    var entry = reco[i];
+    var srcTxt = '';
+    if (entry.course) {
+      srcTxt = '课程来源：《' + esc(entry.course) + '》'
+             + (entry.lesson ? ('第' + entry.lesson + '章节') : '');
+    }
+    titleEl.innerHTML = '<span class="series-modal-kp">' + esc(entry.kp) + '</span>'
+                      + '<span class="series-modal-sub">' + srcTxt + '</span>';
+    var items = '';
+    if (entry.outcome) {
+      items += '<div class="series-outcome">'
+             + '<div class="series-outcome-head">🎯 本系列课学习收获</div>'
+             + '<div class="series-outcome-body">' + esc(entry.outcome) + '</div>'
+             + '</div>';
+    }
+    for (var j = 0; j < entry.titles.length; j++) {
+      var lvl = (entry.levels && entry.levels[j]) ? entry.levels[j] : '';
+      var lvlCls = lvl === '入门' ? 'lvl-intro' : (lvl === '进阶' ? 'lvl-adv' : (lvl === '实战' ? 'lvl-prac' : ''));
+      items += '<div class="series-title-item"><span class="idx">' + (j+1) + '</span>'
+             + '<span class="t">' + esc(entry.titles[j]) + '</span>'
+             + (lvlCls ? '<span class="lvl ' + lvlCls + '">' + esc(lvl) + '</span>' : '')
+             + '</div>';
+    }
+    bodyEl.innerHTML = items;
+    openModal();
+  }
+  document.querySelectorAll('.kp-chip').forEach(function(c){
+    c.addEventListener('click', function(){ openKp(parseInt(c.getAttribute('data-idx'), 10)); });
+  });
+  var closeBtn = document.getElementById('series-modal-close');
+  if (closeBtn) closeBtn.addEventListener('click', closeModal);
+  modal.addEventListener('click', function(e){ if (e.target === modal) closeModal(); });
+  document.addEventListener('keydown', function(e){ if (e.key === 'Escape') closeModal(); });
+  var toastTimer = null;
+  function showToast(msg){
+    toast.textContent = msg;
+    toast.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ toast.classList.remove('show'); }, 2400);
+  }
+  function copyText(text){
+    var n = text.split('\n').filter(function(l){ return l && l.indexOf('课程来源：') !== 0; }).length;
+    function fallback(){
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.top = '0';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+      showToast(ok ? '已复制 ' + n + ' 门课程标题' : '复制失败，请长按手动复制');
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function(){ showToast('已复制 ' + n + ' 门课程标题'); }).catch(fallback);
+    } else {
+      fallback();
+    }
+  }
+  if (copyAllBtn) copyAllBtn.addEventListener('click', function(){
+    if (currentIdx == null || !reco[currentIdx]) return;
+    var entry = reco[currentIdx];
+    // 行业领域前缀随标题回流，让后续生成目录/内容时能锁定行业、不偏离
+    var kpLabel = entry.industry ? (entry.industry + '：' + entry.kp) : entry.kp;
+    var lines = [];
+    // 首行「来源课程」标识：顾客发回来时即使被平台截断，也能定位到哪门课第几章
+    if (entry.course) {
+      lines.push('课程来源：《' + entry.course + '》' + (entry.lesson ? ('第' + entry.lesson + '章节') : ''));
+    }
+    for (var j = 0; j < entry.titles.length; j++) {
+      var lvl = (entry.levels && entry.levels[j]) ? entry.levels[j] : '';
+      lines.push('【' + kpLabel + '】【' + lvl + '】 ' + entry.titles[j]);
+    }
+    copyText(lines.join('\n'));
+  });
+})();</script>
+        <div class="footer-nav"> <a href="20.html">← 上一章节</a> <a href="index.html">📖 返回目录</a> <a href="22.html">下一章节 →</a> </div>
+        <div class="wechat-cta"><a href="https://docs.qq.com/doc/DUHdQUWdOdXJEQkJr" target="_blank">👉点击链接，整合零散知识系统研习</a></div>
+    </div>
+</div>
+</div>
+</body>
+</html>

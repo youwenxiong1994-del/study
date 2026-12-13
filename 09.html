@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>第9章节：错误处理与自定义异常</title>
+    <style>
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body {
+            background: linear-gradient(135deg, #e8f4f8 0%, #d1e9f0 100%);
+            font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+            padding: 20px;
+        }
+        .double-border {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: #ffffff;
+            border: 2px solid #f1c40f;
+            border-radius: 24px;
+            box-shadow: 0 20px 30px -15px rgba(0,0,0,0.2), inset 0 1px 0 0 #fff8e0;
+            overflow: hidden;
+        }
+        .container {
+            display: grid;
+            grid-template-columns: 260px minmax(0, 1fr);
+            gap: 0;
+        }
+        .sidebar {
+            background: #fefcf5;
+            border-right: 2px solid #fdebb3;
+            padding: 24px 16px;
+        }
+        .sidebar h3 {
+            font-size: 1.4rem;
+            color: #b45f06;
+            border-left: 5px solid #f39c12;
+            padding-left: 15px;
+            margin-bottom: 25px;
+        }
+        .chapter-list {
+            list-style: none;
+        }
+        .chapter-list li {
+            margin-bottom: 6px;
+        }
+        .chapter-list a {
+            display: block;
+            padding: 8px 12px;
+            text-decoration: none;
+            color: #2c3e50;
+            border-radius: 12px;
+            transition: all 0.2s;
+            font-weight: 500;
+        }
+        .chapter-list a:hover {
+            background: #fdebd0;
+            transform: translateX(3px);
+        }
+        .chapter-list .active {
+            background: #3b82f6;
+            color: white;
+            box-shadow: 0 2px 5px rgba(59,130,246,0.3);
+        }
+        .main-content {
+            padding: 30px 35px;
+            background: white;
+        }
+        .footer-nav {
+            margin-top: 45px;
+            padding-top: 20px;
+            border-top: 2px solid #f0e6d2;
+            display: flex;
+            justify-content: space-between;
+        }
+        .footer-nav a {
+            padding: 8px 24px;
+            background: #f1f5f9;
+            text-decoration: none;
+            color: #1e40af;
+            border-radius: 40px;
+            font-weight: 500;
+            transition: 0.2s;
+        }
+        .footer-nav a:hover {
+            background: #e2e8f0;
+            transform: translateY(-2px);
+        }
+        .wechat-cta {
+            background: linear-gradient(135deg, #3b82f6, #2563eb);
+            border: none;
+            border-radius: 14px;
+            padding: 18px 24px;
+            margin: 24px 0;
+            text-align: center;
+            font-size: 1.15rem;
+            color: #ffffff;
+            font-weight: 700;
+            box-shadow: 0 4px 20px rgba(37, 99, 235, 0.45), 0 1px 3px rgba(0,0,0,0.1);
+            letter-spacing: 0.5px;
+        }
+        .wechat-cta a {
+            color: inherit;
+            text-decoration: none;
+        }
+        .wechat-cta a:hover {
+            text-decoration: underline;
+        }
+        
+        /* 系列课推荐（章节底部相关知识点 + 弹窗） */
+        .kp-reco {
+            margin: 24px 0;
+            padding: 20px 22px;
+            background: linear-gradient(135deg, #fff8ed, #fef3e0);
+            border: 1.5px solid #f5c96b;
+            border-radius: 16px;
+        }
+        .kp-reco-title {
+            font-size: 1.1rem;
+            font-weight: 800;
+            color: #92400e;
+            margin-bottom: 6px;
+            text-align: center;
+        }
+        .kp-reco-sub {
+            font-size: 0.85rem;
+            color: #a16207;
+            margin-bottom: 16px;
+            line-height: 1.5;
+            text-align: center;
+        }
+        .kp-chip-row {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 10px;
+        }
+        .kp-chip {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            min-width: 260px;
+            max-width: 720px;
+            padding: 14px 22px;
+            background: #ffffff;
+            border: 1.5px solid #f0b429;
+            border-radius: 14px;
+            color: #92400e;
+            cursor: pointer;
+            font-family: inherit;
+            transition: all 0.15s;
+            text-align: center;
+        }
+        .kp-chip:hover {
+            background: #fef3c7;
+            transform: translateY(-1px);
+            box-shadow: 0 6px 16px rgba(240,180,41,0.28);
+        }
+        .kp-chip .chip-kp {
+            font-size: 1.05rem;
+            font-weight: 700;
+            color: #92400e;
+            line-height: 1.4;
+            overflow-wrap: anywhere;
+            word-break: break-word;
+        }
+        .kp-chip .chip-cta {
+            font-size: 0.82rem;
+            color: #b45309;
+            font-weight: 600;
+        }
+        /* 手势图标持续动效：左右往返轻推，连续循环 */
+        .kp-chip .cta-hand {
+            display: inline-block;
+            font-size: 1.8em;
+            margin-right: 10px;
+            vertical-align: middle;
+            animation: hand-tap 1.2s ease-in-out infinite;
+            will-change: transform;
+        }
+        @keyframes hand-tap {
+            0%, 100% { transform: translateX(0); }
+            50%      { transform: translateX(7px); }
+        }
+        /* 文字相对手势下移 3px，视觉中线对齐 */
+        .kp-chip .cta-text {
+            position: relative;
+            top: 3px;
+        }
+        .kp-reco-hint {
+            margin-top: 12px;
+            font-size: 0.82rem;
+            color: #b45309;
+            font-weight: 600;
+        }
+        .kp-reco-reason {
+            margin-top: 16px;
+            background: #f0fdf4;
+            border: 1px solid #bbf7d0;
+            border-left: 3px solid #22c55e;
+            border-radius: 10px;
+            padding: 12px 16px;
+            line-height: 1.7;
+        }
+        .kp-reco-reason .reason-head {
+            font-size: 0.88rem;
+            font-weight: 700;
+            color: #166534;
+            margin-bottom: 6px;
+        }
+        .kp-reco-reason .reason-body {
+            font-size: 0.85rem;
+            color: #166534;
+        }
+        .kp-reco-reason .reason-para {
+            margin-bottom: 8px;
+        }
+        .kp-reco-reason .reason-para:last-child {
+            margin-bottom: 0;
+        }
+        .series-modal {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.5);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+            padding: 20px;
+        }
+        .series-modal.open { display: flex; }
+        .series-modal-dialog {
+            background: #fff;
+            border-radius: 20px;
+            max-width: 600px;
+            width: 100%;
+            max-height: 85vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            box-shadow: 0 24px 60px rgba(0,0,0,0.3);
+        }
+        .series-modal-header {
+            position: relative;
+            padding: 18px 22px;
+            border-bottom: 1px solid #fdebb3;
+            background: #fffbeb;
+        }
+        .series-modal-header h3 {
+            margin: 0;
+            text-align: center;
+            line-height: 1.4;
+            padding: 0 40px;
+        }
+        .series-modal-kp {
+            display: block;
+            font-size: 1.05rem;
+            color: #92400e;
+            font-weight: 800;
+            overflow-wrap: anywhere;
+            word-break: break-word;
+        }
+        .series-modal-sub {
+            display: block;
+            margin-top: 4px;
+            font-size: 0.78rem;
+            color: #a1917c;
+            font-weight: 400;
+        }
+        .series-modal-close {
+            position: absolute;
+            top: 14px;
+            right: 16px;
+            border: none;
+            background: #fdebb3;
+            color: #92400e;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            font-size: 1rem;
+            cursor: pointer;
+            font-weight: 700;
+            line-height: 1;
+        }
+        .series-modal-close:hover { background: #f5c96b; }
+        .series-modal-body {
+            padding: 8px 14px;
+            overflow-y: auto;
+        }
+        .series-outcome {
+            margin: 6px 6px 12px;
+            background: #f0fdf4;
+            border: 1px solid #bbf7d0;
+            border-left: 3px solid #22c55e;
+            border-radius: 10px;
+            padding: 12px 14px;
+            line-height: 1.6;
+        }
+        .series-outcome .series-outcome-head {
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: #166534;
+            margin-bottom: 4px;
+        }
+        .series-outcome .series-outcome-body {
+            font-size: 0.85rem;
+            color: #166534;
+        }
+        .series-title-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 11px 12px;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: background 0.15s;
+            border-bottom: 1px dashed #f5e6c8;
+        }
+        .series-title-item:last-child { border-bottom: none; }
+        .series-title-item:hover { background: #fff7e0; }
+        .series-title-item .idx {
+            flex-shrink: 0;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: #fef3c7;
+            color: #b45309;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.75rem;
+            font-weight: 700;
+        }
+        .series-title-item .t {
+            flex: 1;
+            min-width: 0;
+            font-size: 0.92rem;
+            color: #2c3e50;
+            font-weight: 500;
+            line-height: 1.35;
+        }
+        .series-title-item .tag {
+            flex-shrink: 0;
+            font-size: 0.7rem;
+            color: #16a34a;
+            background: #dcfce7;
+            border-radius: 6px;
+            padding: 2px 7px;
+            font-weight: 700;
+        }
+        .series-title-item .lvl {
+            flex-shrink: 0;
+            font-size: 0.72rem;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 999px;
+            margin-left: 4px;
+            white-space: nowrap;
+        }
+        .series-title-item .lvl-intro { color: #15803d; background: #dcfce7; }
+        .series-title-item .lvl-adv { color: #1d4ed8; background: #dbeafe; }
+        .series-title-item .lvl-prac { color: #c2410c; background: #ffedd5; }
+        .series-title-item .copy-icon { color: #d1a24a; font-size: 0.9rem; flex-shrink: 0; }
+        .series-modal-footer {
+            padding: 16px 22px;
+            border-top: 1px solid #fdebb3;
+            background: #fffbeb;
+            text-align: center;
+        }
+        .series-copy-all {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            width: 100%;
+            padding: 12px;
+            background: linear-gradient(135deg, #16a34a, #15803d);
+            color: #fff;
+            border: none;
+            border-radius: 999px;
+            font-weight: 700;
+            font-size: 1rem;
+            cursor: pointer;
+            margin-bottom: 12px;
+            font-family: inherit;
+            box-shadow: 0 4px 14px rgba(22,163,74,0.35);
+            transition: all 0.15s;
+        }
+        .series-copy-all:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 8px 20px rgba(22,163,74,0.45);
+            filter: brightness(1.06);
+        }
+        .series-copy-all svg {
+            flex: 0 0 auto;
+        }
+        .series-buy-lead {
+            font-weight: 700;
+            font-size: 0.92rem;
+            color: #c2410c;
+        }
+        .series-buy-note {
+            margin-top: 8px;
+            font-size: 0.8rem;
+            color: #a16207;
+        }
+        .copy-toast {
+            position: fixed;
+            left: 50%;
+            bottom: 40px;
+            transform: translateX(-50%) translateY(20px);
+            background: #1f2937;
+            color: #fff;
+            padding: 10px 22px;
+            border-radius: 999px;
+            font-size: 0.9rem;
+            opacity: 0;
+            transition: all 0.25s;
+            pointer-events: none;
+            z-index: 10000;
+            max-width: 86vw;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+        }
+        .copy-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+        h2 { color: #1e3a8a; border-left: 6px solid #f59e0b; padding-left: 15px; margin: 20px 0 15px; }
+        h3 { color: #2c3e50; margin: 20px 0 10px; }
+        h4 { color: #555; margin: 18px 0 8px; font-size: 1.05em; border-left: 3px solid #ccc; padding-left: 10px; }
+        p { margin-bottom: 14px; }
+        ul, ol { margin-bottom:14px; padding-left:1.5em; }
+        li { margin-bottom:6px; }
+        strong { color: #b45f06; }
+        code {
+            background: #fef9c3; color: #92400e; font-family: 'JetBrains Mono', 'Consolas', monospace;
+            padding: 1px 7px; border-radius: 4px; font-size: 0.9em;
+        }
+        pre {
+            background: #2d2f36; color: #f8f8f2; padding: 15px; border-radius: 12px;
+            overflow-x: auto; font-family: 'JetBrains Mono', monospace; margin: 15px 0;
+        }
+        pre code {
+            background: none; color: inherit; padding: 0; border-radius: 0; font-size: inherit;
+        }
+        table {
+            width: 100%; border-collapse: collapse; margin: 15px 0; background: #fefce8;
+        }
+        th, td {
+            border: 1px solid #fcd34d; padding: 10px; text-align: left;
+        }
+        th { background: #fffbeb; }
+        .tip, .warning, .highlight {
+            padding: 12px 18px; border-radius: 16px; margin: 15px 0;
+        }
+        .tip { background: #e0f2fe; border-left: 6px solid #0ea5e9; }
+        .warning { background: #fee2e2; border-left: 6px solid #ef4444; }
+        .highlight { background: #fef9c3; border: 1px solid #facc15; }
+        .experience-tips {
+            list-style: none; padding: 12px 18px; margin: 15px 0;
+            background: #f0fdf4; border-left: 6px solid #22c55e;
+            border-radius: 16px;
+        }
+        .experience-tips li {
+            margin-bottom: 10px; padding-left: 8px;
+        }
+        .experience-tips li:last-child { margin-bottom: 0; }
+        .diagram { text-align: center; margin: 22px 0; overflow-x: auto; }
+        .diagram svg { max-width: 100%; height: auto; }
+        @media (max-width: 860px) {
+            .container { grid-template-columns: 1fr; }
+            .sidebar { border-right: none; border-bottom: 2px solid #fdebb3; }
+            .main-content { padding: 22px 16px; }
+        }
+    </style>
+    <script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+
+<div class="double-border">
+<div class="container">
+    <div class="sidebar">
+        <h3>📚 课程目录</h3>
+        <ul class="chapter-list">
+            <li><a href="01.html">第1章节：异步Web框架演进与FastAPI定位</a></li>
+<li><a href="02.html">第2章节：类型提示与Pydantic模型基础</a></li>
+<li><a href="03.html">第3章节：路径操作装饰器与请求方法</a></li>
+<li><a href="04.html">第4章节：依赖注入机制与生命周期</a></li>
+<li><a href="05.html">第5章节：异步特性与并发处理</a></li>
+<li><a href="06.html">第6章节：OpenAPI规范与自动文档生成</a></li>
+<li><a href="07.html">第7章节：请求体处理与数据校验</a></li>
+<li><a href="08.html">第8章节：响应模型与序列化策略</a></li>
+<li><a href="09.html" class="active">第9章节：错误处理与自定义异常</a></li>
+<li><a href="10.html">第10章节：中间件机制与请求拦截</a></li>
+<li><a href="11.html">第11章节：路由与APIRouter模块化</a></li>
+<li><a href="12.html">第12章节：配置管理与环境变量</a></li>
+<li><a href="13.html">第13章节：异步数据库集成SQLAlchemy</a></li>
+<li><a href="14.html">第14章节：认证与授权方案实现</a></li>
+<li><a href="15.html">第15章节：后台任务与任务队列</a></li>
+<li><a href="16.html">第16章节：WebSocket实时通信</a></li>
+<li><a href="17.html">第17章节：缓存策略与Redis集成</a></li>
+<li><a href="18.html">第18章节：测试驱动开发与pytest</a></li>
+<li><a href="19.html">第19章节：RESTful API设计原则与实现</a></li>
+<li><a href="20.html">第20章节：文件上传与处理优化</a></li>
+<li><a href="21.html">第21章节：日志系统与监控接入</a></li>
+<li><a href="22.html">第22章节：数据库迁移与Alembic实战</a></li>
+<li><a href="23.html">第23章节：异步HTTP客户端与外部API调用</a></li>
+<li><a href="24.html">第24章节：性能调优与并发压力测试</a></li>
+<li><a href="25.html">第25章节：微服务架构与FastAPI服务拆分</a></li>
+<li><a href="26.html">第26章节：Docker容器化部署与编排</a></li>
+<li><a href="27.html">第27章节：CI/CD流水线集成</a></li>
+<li><a href="28.html">第28章节：API网关与限流熔断</a></li>
+<li><a href="29.html">第29章节：安全加固与防护措施</a></li>
+<li><a href="30.html">第30章节：大型项目全流程实践</a></li>
+        </ul>
+    </div>
+    <div class="main-content">
+        <h2>第9章节：错误处理与自定义异常</h2>
+        <h3>9.1 HTTPException使用</h3>
+<p>咱们先从一个生活场景说起。你去餐厅点菜，服务员发现你要的菜今天卖完了，他不会沉默不语，也不会把厨师叫出来骂一顿，而是会礼貌地告诉你：“不好意思，这道菜今天没有了，您换个别的？”——这个“礼貌地告诉你出了什么问题”的动作，在 Web 开发里就叫<strong>错误响应</strong>。</p>
+<p>FastAPI 里最基础、最常用的报错工具，就是 <code>HTTPException</code>。你可以把它理解成一张“标准化的道歉卡片”：卡片上写着两样东西——<strong>状态码</strong>（问题有多严重）和<strong>说明文字</strong>（到底哪里不对）。</p>
+<p>先看一个最朴素的例子：</p>
+<pre><code class="language-python">from fastapi import FastAPI, HTTPException
+
+app = FastAPI()
+
+fake_users = {1: {&quot;name&quot;: &quot;小明&quot;}, 2: {&quot;name&quot;: &quot;小红&quot;}}
+
+@app.get(&quot;/users/{user_id}&quot;)
+def read_user(user_id: int):
+    if user_id not in fake_users:
+        raise HTTPException(status_code=404, detail=&quot;用户不存在&quot;)
+    return fake_users[user_id]</code></pre>
+<p>这段代码里，只要 <code>user_id</code> 不在我们的“假数据库”里，就 <code>raise</code> 一个 <code>HTTPException</code>。FastAPI 捕获到它之后，会自动返回一个 JSON：</p>
+<pre><code class="language-json">{&quot;detail&quot;: &quot;用户不存在&quot;}</code></pre>
+<p>同时 HTTP 状态码变成 404。前端拿到这个响应，就知道“哦，是找不到人”，而不是“服务器炸了”。</p>
+<p>这里有几个新手特别容易踩的坑，我一条条说：</p>
+<ul>
+<li><strong><code>raise</code> 不是 <code>return</code></strong>。很多同学写 <code>return HTTPException(...)</code>，结果接口返回了一个奇怪的异常对象，状态码还是 200。记住：抛出异常必须用 <code>raise</code>。</li>
+<li><strong><code>status_code</code> 要用数字，不是字符串</strong>。写 <code>status_code=&quot;404&quot;</code> 会报错，要写 <code>status_code=404</code>。如果你记不住数字，可以从 <code>fastapi.status</code> 里导入常量，比如 <code>status.HTTP_404_NOT_FOUND</code>，可读性更好。</li>
+<li><strong><code>detail</code> 可以是字符串，也可以是字典或列表</strong>。比如你想返回更结构化的信息，可以写 <code>detail={&quot;code&quot;: 1001, &quot;msg&quot;: &quot;余额不足&quot;}</code>，FastAPI 会原样塞进 JSON 的 <code>detail</code> 字段里。</li>
+<li><strong>状态码别乱用</strong>。404 是“资源找不到”，400 是“你传的参数有问题”，401 是“没登录”，403 是“登录了但没权限”，500 是“服务器自己出错了”。用错状态码，前端同学会抓狂的。</li>
+</ul>
+<div class="tip">提示：<code>HTTPException</code> 还有一个可选参数 <code>headers</code>，当你需要返回 401 并带上 <code>WWW-Authenticate</code> 头时特别有用。这个头的具体格式以 HTTP 规范和你的认证方案为准，别硬背。</div>
+<p>再分享一个我的实战经验：早期我做接口时，喜欢把所有错误都返回 200，然后在 body 里写 <code>{&quot;success&quot;: false}</code>。结果对接的移动端同事天天来问“为什么请求成功了但没数据”。后来统一改成用 <code>HTTPException</code> 配正确的状态码，联调效率直接翻倍。<strong>状态码是给机器看的契约，别糊弄它。</strong></p>
+<p>---</p>
+<h3>9.2 自定义异常处理器</h3>
+<p><code>HTTPException</code> 好用，但它有个局限：它只适合“我明确知道要报什么错”的场景。真实项目里，错误往往来自更深的地方——比如数据库连接断了、某个第三方服务超时了、或者你自己业务层抛了一个 <code>InsufficientBalanceError</code>。这些异常如果直接冒到最外层，FastAPI 默认会返回一个 500，而且错误信息可能很难看，甚至泄露内部细节。</p>
+<p>这时候就需要<strong>自定义异常处理器</strong>出场了。你可以把它理解成公司的“客服中心”：不管哪个部门（业务代码）出了什么问题，最后都汇总到客服中心，由它统一包装成对外的标准话术。</p>
+<p>在 FastAPI 里，注册异常处理器有两种常见姿势。</p>
+<p><strong>第一种：处理自定义异常类。</strong> 先定义一个自己的异常：</p>
+<pre><code class="language-python">class BusinessError(Exception):
+    def __init__(self, code: int, message: str):
+        self.code = code
+        self.message = message</code></pre>
+<p>然后注册处理器：</p>
+<pre><code class="language-python">from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+
+app = FastAPI()
+
+@app.exception_handler(BusinessError)
+async def business_error_handler(request: Request, exc: BusinessError):
+    return JSONResponse(
+        status_code=400,
+        content={&quot;code&quot;: exc.code, &quot;message&quot;: exc.message},
+    )</code></pre>
+<p>这样，业务代码里任何地方 <code>raise BusinessError(1001, &quot;余额不足&quot;)</code>，最终都会被这个处理器接住，统一返回 <code>{&quot;code&quot;: 1001, &quot;message&quot;: &quot;余额不足&quot;}</code>。业务层只管抛，格式由处理器统一管，职责特别清晰。</p>
+<p><strong>第二种：覆盖默认的 <code>HTTPException</code> 处理器。</strong> 如果你想让所有 <code>HTTPException</code> 的返回格式也统一（比如都包一层 <code>{&quot;code&quot;: ..., &quot;message&quot;: ...}</code>），可以这样做：</p>
+<pre><code class="language-python">from fastapi import HTTPException
+from fastapi.exception_handlers import http_exception_handler
+
+@app.exception_handler(HTTPException)
+async def custom_http_exception_handler(request: Request, exc: HTTPException):
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={&quot;code&quot;: exc.status_code, &quot;message&quot;: exc.detail},
+    )</code></pre>
+<p>注意，处理器函数是 <code>async def</code>，而且第一个参数是 <code>Request</code>，第二个是异常对象，顺序别搞反。返回值必须是一个 <code>Response</code> 对象（比如 <code>JSONResponse</code>），不能直接返回字典。</p>
+<p>下面这张图帮你理清“异常从哪来、到哪去”的流转关系：</p>
+<div class="diagram">
+<svg viewBox="0 0 800 260" xmlns="http://www.w3.org/2000/svg">
+  <rect x="20" y="20" width="760" height="220" rx="12" fill="#F0F7FF" stroke="#4A90D9" stroke-width="2"/>
+  <text x="400" y="52" text-anchor="middle" fill="#1A3A5C" font-size="18" font-weight="bold">异常处理流转示意</text>
+  <rect x="50" y="90" width="180" height="70" rx="8" fill="#E8F4E8" stroke="#2E7D32" stroke-width="1.5"/>
+  <text x="140" y="120" text-anchor="middle" fill="#2E7D32" font-size="15" font-weight="bold">业务代码 raise</text>
+  <text x="140" y="142" text-anchor="middle" fill="#2E7D32" font-size="12">HTTPException / 自定义异常</text>
+  <rect x="310" y="90" width="180" height="70" rx="8" fill="#FFF3E0" stroke="#EF6C00" stroke-width="1.5"/>
+  <text x="400" y="120" text-anchor="middle" fill="#EF6C00" font-size="15" font-weight="bold">异常处理器</text>
+  <text x="400" y="142" text-anchor="middle" fill="#EF6C00" font-size="12">统一包装格式</text>
+  <rect x="570" y="90" width="180" height="70" rx="8" fill="#F3E5F5" stroke="#6A1B9A" stroke-width="1.5"/>
+  <text x="660" y="120" text-anchor="middle" fill="#6A1B9A" font-size="15" font-weight="bold">客户端收到</text>
+  <text x="660" y="142" text-anchor="middle" fill="#6A1B9A" font-size="12">标准 JSON 响应</text>
+  <line x1="230" y1="125" x2="310" y2="125" stroke="#888" stroke-width="1.5"/>
+  <line x1="490" y1="125" x2="570" y2="125" stroke="#888" stroke-width="1.5"/>
+  <text x="400" y="205" text-anchor="middle" fill="#555" font-size="13">无论异常从哪一层抛出，最终都由处理器统一出口</text>
+</svg>
+</div>
+<p>几个避坑提醒：</p>
+<ul>
+<li>处理器注册顺序不影响匹配，FastAPI 会按异常类型精确匹配，找不到再往父类找。所以给 <code>Exception</code> 注册一个“兜底处理器”是可行的，但别让它把调试信息也吞了。</li>
+<li>自定义异常处理器里<strong>不要</strong>再 <code>raise</code> 一个新的 <code>HTTPException</code> 然后指望它被处理，容易绕圈。直接构造 <code>JSONResponse</code> 返回最稳。</li>
+<li>开发阶段建议保留默认的 traceback 日志，生产环境再统一收敛错误信息，别把数据库密码之类的细节返回给前端。</li>
+</ul>
+<p>---</p>
+<h3>9.3 验证错误消息定制</h3>
+<p>前面两个小节讲的都是“我们主动抛的错”。但还有一类错误是<strong>自动发生</strong>的：用户在请求里传了不合法的参数。比如接口要求 <code>age</code> 是整数，用户传了 <code>&quot;abc&quot;</code>；或者要求邮箱格式，用户传了 <code>&quot;123&quot;</code>。这类错误由 FastAPI 底层的 Pydantic 在<strong>请求校验阶段</strong>就拦下来了，返回的是 422 状态码，结构长这样：</p>
+<pre><code class="language-json">{
+  &quot;detail&quot;: [
+    {
+      &quot;loc&quot;: [&quot;query&quot;, &quot;age&quot;],
+      &quot;msg&quot;: &quot;value is not a valid integer&quot;,
+      &quot;type&quot;: &quot;type_error.integer&quot;
+    }
+  ]
+}</code></pre>
+<p>字段含义大致是：<code>loc</code> 指出出错位置（哪个参数），<code>msg</code> 是错误描述，<code>type</code> 是错误类型。具体字段可能随 Pydantic 版本略有差异，以你所用版本的官方文档为准。</p>
+<p>这个默认格式对开发者友好，但对前端或终端用户来说，往往太“机器味”了。咱们可以定制，分三个层次。</p>
+<p><strong>第一层：改单个字段的提示语。</strong> 用 <code>Field</code> 给参数加上自定义的 <code>description</code> 或约束，配合中文提示：</p>
+<pre><code class="language-python">from fastapi import FastAPI, Query
+from typing import Annotated
+
+app = FastAPI()
+
+@app.get(&quot;/items/&quot;)
+def read_items(
+    q: Annotated[str, Query(min_length=3, description=&quot;搜索关键词，至少3个字符&quot;)]
+):
+    return {&quot;q&quot;: q}</code></pre>
+<p><code>description</code> 更多是给接口文档看的。真正想改<strong>校验失败时的报错文字</strong>，可以在 <code>Field</code>/<code>Query</code> 里用 <code>title</code> 或结合 Pydantic 的 <code>json_schema_extra</code> 做说明，但要注意：不同 Pydantic 版本对“自定义错误消息”的支持方式不完全一样，具体写法以官方文档为准，别照抄网上的老版本代码。</p>
+<p><strong>第二层：用 <code>RequestValidationError</code> 处理器统一改写。</strong> 这是最实用的一招。FastAPI 允许你接管校验错误：</p>
+<pre><code class="language-python">from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request, exc):
+    errors = []
+    for err in exc.errors():
+        errors.append({
+            &quot;field&quot;: &quot;.&quot;.join(str(x) for x in err[&quot;loc&quot;]),
+            &quot;message&quot;: err[&quot;msg&quot;],
+        })
+    return JSONResponse(
+        status_code=422,
+        content={&quot;code&quot;: 422, &quot;errors&quot;: errors},
+    )</code></pre>
+<p>这样前端拿到的就是干净的 <code>{&quot;code&quot;: 422, &quot;errors&quot;: [{&quot;field&quot;: &quot;query.age&quot;, &quot;message&quot;: &quot;...&quot;}]}</code>，不用再去解析那一长串 <code>loc</code> 数组。我在实际项目里几乎每个正式上线的服务都会加这一段，前后端联调时能省掉大量沟通。</p>
+<p><strong>第三层：业务语义层的中文化。</strong> 如果你希望把 <code>&quot;value is not a valid integer&quot;</code> 翻译成“年龄必须是数字”，可以在处理器里根据 <code>err[&quot;type&quot;]</code> 做映射表：</p>
+<pre><code class="language-python">TYPE_MAP = {
+    &quot;int_parsing&quot;: &quot;该字段必须是整数&quot;,
+    &quot;string_too_short&quot;: &quot;内容太短了&quot;,
+    &quot;missing&quot;: &quot;这个字段不能为空&quot;,
+}
+
+message = TYPE_MAP.get(err[&quot;type&quot;], err[&quot;msg&quot;])</code></pre>
+<div class="warning">警告：<code>type</code> 的具体取值（如 <code>int_parsing</code>、<code>string_too_short</code>）跟 Pydantic 版本强相关，升级依赖时一定要回归测试这张映射表，否则可能出现“映射不上、直接显示英文”的尴尬。拿不准就保留原始 <code>msg</code> 作为兜底。</div>
+<p>最后给个小建议：校验错误的定制，<strong>别追求一次性做到完美</strong>。先把 422 的返回结构统一，让前端能稳定解析；再逐步把高频字段的提示语中文化。这样既不影响开发进度，又能持续优化体验。</p>
+        <div class="highlight"><p><strong>本章节小结：</strong>最后给个小建议：校验错误的定制，<strong>别追求一次性做到完美</strong>。先把 422 的返回结构统一，让前端能稳定解析；再逐步把高频字段的提示语中文化。这样既不影响开发进度，又能持续优化体验。</p></div>
+        <div class="kp-reco">
+        <div class="kp-reco-title">📚 本章节相关系列课推荐</div>
+        <div class="kp-chip-row">
+            <button type="button" class="kp-chip" data-idx="0"><span class="chip-kp">《FastAPI异常处理与错误响应定制全解》</span><span class="chip-cta"><span class="cta-hand">👉</span><span class="cta-text">点击查看系列课的20门课程标题</span></span></button>
+        </div>
+        <div class="kp-reco-reason"><div class="reason-head">💡 本系列课推荐理由</div><div class="reason-body"><div class="reason-para">本章带你认识了HTTPException的抛出方式和自定义异常处理器的注册流程，但真正落地时你会发现，错误响应格式不统一、验证错误消息对前端不友好、生产环境堆栈泄露等问题依然棘手。</div><div class="reason-para">这套系列课从异常体系全景讲到全局错误响应一体化设计，帮你把散落的错误处理代码收敛成可复用的工程方案，让你从只会抛异常，到能独立交付一套对外一致、对内可排查的错误响应体系。</div></div></div>
+    </div>
+<div class="series-modal" id="series-modal">
+    <div class="series-modal-dialog">
+        <div class="series-modal-header">
+            <h3 id="series-modal-title">系列课目录</h3>
+            <button type="button" class="series-modal-close" id="series-modal-close">✕</button>
+        </div>
+        <div class="series-modal-body" id="series-modal-body"></div>
+        <div class="series-modal-footer">
+            <button type="button" class="series-copy-all" id="series-copy-all"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path></svg>点击一键复制系列课全部标题</button>
+            <div class="series-buy-lead">将系列课标题发给我们，购买相应系列课</div>
+            <div class="series-buy-note">系列课原价198元（9.9元×20门=198元），打包5折购买，仅售 99元（立省一半）</div>
+        </div>
+    </div>
+</div>
+<div class="copy-toast" id="copy-toast"></div>
+<script type="application/json" id="series-reco-data">[{"kp": "FastAPI异常处理与错误响应定制全解", "industry": "", "titles": ["FastAPI异常处理机制体系快速上手", "HTTPException抛出与捕获零基础入门", "自定义异常处理器注册轻松上手", "验证错误消息结构定制快速入门", "错误响应状态码与JSON格式轻松入门", "FastAPI异常处理学习路径零基础上手", "HTTPException核心参数与响应头精讲", "自定义异常处理器继承与优先级核心解析", "请求验证错误消息字段级定制深度解析", "异常处理器依赖注入与上下文传递详解", "错误响应模型统一设计方法全面详解", "异常链与原始异常透传机制深度剖析", "全局异常捕获中间件与钩子从入门到精通", "验证错误消息多语言本地化改造实战", "生产环境堆栈信息屏蔽与日志脱敏专项实战", "第三方库异常接入统一响应格式案例实战", "异步任务中异常捕获与回传实战详解", "错误码字典与业务异常分层设计落地实战", "接口异常响应调试与问题定位实战演练", "全链路错误响应与异常处理一体化综合实战"], "levels": ["入门", "入门", "入门", "入门", "入门", "入门", "进阶", "进阶", "进阶", "进阶", "进阶", "进阶", "进阶", "实战", "实战", "实战", "实战", "实战", "实战", "实战"], "outcome": "学完能够熟练使用HTTPException构建语义化错误响应，独立编写并注册自定义异常处理器，定制验证错误消息结构，统一全站错误响应格式，并完成生产级异常日志与全局错误处理架构设计。", "course": "Web框架FastAPI核心概念通识", "lesson": 9}]</script>
+<script>(function(){
+  var dataEl = document.getElementById('series-reco-data');
+  var reco = [];
+  try { reco = JSON.parse(dataEl.textContent); } catch (e) { reco = []; }
+  var modal = document.getElementById('series-modal');
+  var titleEl = document.getElementById('series-modal-title');
+  var bodyEl = document.getElementById('series-modal-body');
+  var copyAllBtn = document.getElementById('series-copy-all');
+  var toast = document.getElementById('copy-toast');
+  if (!modal) return;
+  var currentIdx = null;
+  function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  function openModal(){ modal.classList.add('open'); document.body.style.overflow = 'hidden'; }
+  function closeModal(){ modal.classList.remove('open'); document.body.style.overflow = ''; }
+  function openKp(i){
+    if (!reco[i]) return;
+    currentIdx = i;
+    var entry = reco[i];
+    var srcTxt = '';
+    if (entry.course) {
+      srcTxt = '课程来源：《' + esc(entry.course) + '》'
+             + (entry.lesson ? ('第' + entry.lesson + '章节') : '');
+    }
+    titleEl.innerHTML = '<span class="series-modal-kp">' + esc(entry.kp) + '</span>'
+                      + '<span class="series-modal-sub">' + srcTxt + '</span>';
+    var items = '';
+    if (entry.outcome) {
+      items += '<div class="series-outcome">'
+             + '<div class="series-outcome-head">🎯 本系列课学习收获</div>'
+             + '<div class="series-outcome-body">' + esc(entry.outcome) + '</div>'
+             + '</div>';
+    }
+    for (var j = 0; j < entry.titles.length; j++) {
+      var lvl = (entry.levels && entry.levels[j]) ? entry.levels[j] : '';
+      var lvlCls = lvl === '入门' ? 'lvl-intro' : (lvl === '进阶' ? 'lvl-adv' : (lvl === '实战' ? 'lvl-prac' : ''));
+      items += '<div class="series-title-item"><span class="idx">' + (j+1) + '</span>'
+             + '<span class="t">' + esc(entry.titles[j]) + '</span>'
+             + (lvlCls ? '<span class="lvl ' + lvlCls + '">' + esc(lvl) + '</span>' : '')
+             + '</div>';
+    }
+    bodyEl.innerHTML = items;
+    openModal();
+  }
+  document.querySelectorAll('.kp-chip').forEach(function(c){
+    c.addEventListener('click', function(){ openKp(parseInt(c.getAttribute('data-idx'), 10)); });
+  });
+  var closeBtn = document.getElementById('series-modal-close');
+  if (closeBtn) closeBtn.addEventListener('click', closeModal);
+  modal.addEventListener('click', function(e){ if (e.target === modal) closeModal(); });
+  document.addEventListener('keydown', function(e){ if (e.key === 'Escape') closeModal(); });
+  var toastTimer = null;
+  function showToast(msg){
+    toast.textContent = msg;
+    toast.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ toast.classList.remove('show'); }, 2400);
+  }
+  function copyText(text){
+    var n = text.split('\n').filter(function(l){ return l && l.indexOf('课程来源：') !== 0; }).length;
+    function fallback(){
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.top = '0';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+      showToast(ok ? '已复制 ' + n + ' 门课程标题' : '复制失败，请长按手动复制');
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function(){ showToast('已复制 ' + n + ' 门课程标题'); }).catch(fallback);
+    } else {
+      fallback();
+    }
+  }
+  if (copyAllBtn) copyAllBtn.addEventListener('click', function(){
+    if (currentIdx == null || !reco[currentIdx]) return;
+    var entry = reco[currentIdx];
+    // 行业领域前缀随标题回流，让后续生成目录/内容时能锁定行业、不偏离
+    var kpLabel = entry.industry ? (entry.industry + '：' + entry.kp) : entry.kp;
+    var lines = [];
+    // 首行「来源课程」标识：顾客发回来时即使被平台截断，也能定位到哪门课第几章
+    if (entry.course) {
+      lines.push('课程来源：《' + entry.course + '》' + (entry.lesson ? ('第' + entry.lesson + '章节') : ''));
+    }
+    for (var j = 0; j < entry.titles.length; j++) {
+      var lvl = (entry.levels && entry.levels[j]) ? entry.levels[j] : '';
+      lines.push('【' + kpLabel + '】【' + lvl + '】 ' + entry.titles[j]);
+    }
+    copyText(lines.join('\n'));
+  });
+})();</script>
+        <div class="footer-nav"> <a href="08.html">← 上一章节</a> <a href="index.html">📖 返回目录</a> <a href="10.html">下一章节 →</a> </div>
+        <div class="wechat-cta"><a href="https://docs.qq.com/doc/DUHdQUWdOdXJEQkJr" target="_blank">👉点击链接，升级专业领域知识储备</a></div>
+    </div>
+</div>
+</div>
+</body>
+</html>

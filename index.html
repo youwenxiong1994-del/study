@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.5, user-scalable=yes">
+<title>Web框架FastAPI核心概念通识 · 课程目录</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: 'Segoe UI', 'PingFang SC', Roboto, 'Helvetica Neue', sans-serif;
+  background: linear-gradient(145deg, #e9f7f0 0%, #d3e9f0 100%);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 2rem 1.2rem 1rem;
+}
+
+.course-wrapper {
+  max-width: 1280px;
+  width: 100%;
+  background: rgba(255,255,255,0.70);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  border-radius: 48px 48px 32px 32px;
+  padding: 2rem 2rem 1.8rem;
+  box-shadow: 0 20px 40px rgba(0,40,30,0.15), 0 8px 20px rgba(0,80,70,0.08);
+  border: 1px solid rgba(255,255,255,0.5);
+}
+
+/* ===== HEADER ===== */
+.catalog-label {
+  text-align: center;
+  margin-bottom: 0.6rem;
+  font-size: 2.6rem;
+  font-weight: 800;
+  color: #0f6b5a;
+  letter-spacing: 3px;
+}
+.catalog-label-sub {
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+.header-title {
+  text-align: center;
+  margin-bottom: 0.6rem;
+  border-bottom: 3px solid #6fc2b0;
+  padding-bottom: 0.8rem;
+}
+
+.header-title h1 {
+  font-size: 2.2rem;
+  font-weight: 700;
+  color: #1a4d3e;
+  letter-spacing: 1px;
+  background: linear-gradient(135deg, #0f6b5a, #2b9c82);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* Course outcome */
+.course-meta {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1.6rem;
+  padding: 0.6rem 1.2rem;
+  background: rgba(255,255,255,0.6);
+  border-radius: 12px;
+}
+.course-meta .meta-label {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #0f6b5a;
+  background: #b8e0d4;
+  padding: 0.3rem 1rem;
+  border-radius: 10px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.course-meta .meta-text {
+  font-size: 1.35rem;
+  color: #0a2a20;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+/* ===== CATALOG GRID ===== */
+.catalog-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin: 0.5rem 0 1.2rem;
+}
+
+.chapter-card {
+  background: rgba(255,255,255,0.85);
+  border-radius: 22px;
+  padding: 0.75rem 1rem;
+  box-shadow: 0 4px 10px rgba(30,70,60,0.06);
+  transition: transform 0.15s ease, box-shadow 0.2s;
+  border: 1px solid rgba(130,200,180,0.25);
+  border-left: 4px solid #81c784;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  text-decoration: none;
+  color: inherit;
+}
+.chapter-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 20px rgba(30,100,80,0.12);
+  border-color: #4cb39b;
+  background: white;
+}
+
+/* Phase number colors */
+.chapter-num {
+  flex-shrink: 0;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  font-weight: 700;
+  font-size: 1rem;
+  background: linear-gradient(145deg, #81c784, #4caf50);
+  box-shadow: 0 3px 6px rgba(0,60,40,0.18);
+  border: 2px solid rgba(255,255,255,0.4);
+  margin-top: 2px;
+}
+.chapter-content { flex: 1; min-width: 0; }
+
+.chapter-title {
+  font-weight: 700;
+  font-size: 1rem;
+  color: #1a3c32;
+  line-height: 1.35;
+  margin-bottom: 0.3rem;
+}
+
+.chapter-kw { margin-top: 4px; }
+
+.kw-item {
+  font-size: 0.8rem;
+  color: #3d7a63;
+  line-height: 1.6;
+  display: block;
+  padding-left: 2px;
+}
+.kw-item::before {
+  content: "\25B9 ";
+  color: #6fc2b0;
+  font-weight: 700;
+  font-size: 0.75rem;
+}
+
+/* ===== FOOTER ===== */
+.footer-note {
+  margin-top: 1.6rem;
+  text-align: center;
+  border-top: 2px dashed #9acfc0;
+  padding-top: 1rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+}
+.footer-line {
+  font-size: 1.35rem;
+  color: #1a4d3e;
+  font-weight: 700;
+  line-height: 1.6;
+}
+.footer-line .price-em {
+  font-size: 1.85rem;
+  font-weight: 900;
+  color: #e85d3a;
+}
+
+/* ===== RESPONSIVE ===== */
+@media (max-width: 860px) {
+  .catalog-grid { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 560px) {
+  body { padding: 1rem 0.6rem 0.2rem; }
+  .course-wrapper { padding: 1.2rem 1rem 1rem; border-radius: 32px; }
+  .header-title h1 { font-size: 1.5rem; }
+  .catalog-grid { grid-template-columns: 1fr; gap: 10px; }
+  .chapter-card { padding: 0.6rem 0.8rem; }
+  .chapter-num { width: 36px; height: 36px; font-size: 0.85rem; }
+  .chapter-title { font-size: 0.92rem; }
+  .kw-item { font-size: 0.75rem; }
+  .catalog-label { font-size: 1.8rem; }
+}
+</style>
+</head>
+<body>
+<div class="course-wrapper">
+
+  <div class="catalog-label">
+    单品课目录<span class="catalog-label-sub">（包含30章节）</span>
+  </div>
+
+  <div class="header-title">
+    <h1>Web框架FastAPI核心概念通识</h1>
+  </div>
+
+  
+  <div class="course-meta">
+    <span class="meta-label">课程学习收获</span>
+    <span class="meta-text">学完能够用Pydantic模型做请求校验与响应序列化、用依赖注入和APIRouter组织模块化路由、集成SQLAlchemy异步数据库与JWT认证，并用pytest和Docker完成测试与部署。</span>
+  </div>
+  
+
+  <div class="catalog-grid">
+  
+    <a href="01.html" class="chapter-card">
+      <div class="chapter-num">01</div>
+      <div class="chapter-content">
+        <div class="chapter-title">第1章节：异步Web框架演进与FastAPI定位</div>
+        
+        <div class="chapter-kw">
+          
+          <span class="kw-item">同步与异步编程模型对比</span>
+          
+          <span class="kw-item">WSGI与ASGI协议区别</span>
+          
+          <span class="kw-item">FastAPI在Python生态中的地位</span>
+          
+        </div>
+        
+      </div>
+    </a>
+  
+    <a href="02.html" class="chapter-card">
+      <div class="chapter-num">02</div>
+      <div class="chapter-content">
+        <div class="chapter-title">第2章节：类型提示与Pydantic模型基础</div>
+        
+        <div class="chapter-kw">
+          
+          <span class="kw-item">Python类型注解语法</span>
+          
+          <span class="kw-item">Pydantic数据验证原理</span>
+          
+          <span class="kw-item">模型嵌套与自定义类型</span>
+          
+        </div>
+        
+      </div>
+    </a>
+  
+    <a href="03.html" class="chapter-card">
+      <div class="chapter-num">03</div>
+      <div class="chapter-content">
+        <div class="chapter-title">第3章节：路径操作装饰器与请求方法</div>
+        
+        <div class="chapter-kw">
+          
+          <span class="kw-item">GET/POST/PUT/DELETE映射</span>
+          
+          <span class="kw-item">路径参数与查询参数</span>
+          
+          <span class="kw-item">装饰器参数：状态码、标签、描述</span>
+          
+        </div>
+        
+      </div>
+    </a>
+  
+    <a href="04.html" class="chapter-card">
+      <div class="chapter-num">04</div>
+      <div class="chapter-content">
+        <div class="chapter-title">第4章节：依赖注入机制与生命周期</div>
+        
+        <div class="chapter-kw">
+          
+          <span class="kw-item">依赖项函数定义与注入</span>
+          
+          <span class="kw-item">作用域：单例、临时、请求级</span>
+          
+          <span class="kw-item">子依赖与依赖链</span>
+          
+        </div>
+        
+      </div>
+    </a>
+  
+    <a href="05.html" class="chapter-card">
+      <div class="chapter-num">05</div>
+      <div class="chapter-content">
+        <div class="chapter-title">第5章节：异步特性与并发处理</div>
+        
+        <div class="chapter-kw">
+          
+          <span class="kw-item">async/await在路由中的应用</span>
+          
+          <span class="kw-item">异步数据库查询与IO操作</span>
+          
+          <span class="kw-item">并发任务与asyncio集成</span>
+          
+        </div>
+        
+      </div>
+    </a>
+  
+    <a href="06.html" class="chapter-card">
+      <div class="chapter-num">06</div>
+      <div class="chapter-content">
+        <div class="chapter-title">第6章节：OpenAPI规范与自动文档生成</div>
+        
+        <div class="chapter-kw">
+          
+          <span class="kw-item">OpenAPI标准结构</span>
+          
+          <span class="kw-item">Swagger UI与ReDoc配置</span>
+          
+          <span class="kw-item">自定义文档元数据</span>
+          
+        </div>
+        
+      </div>
+    </a>
+  
+    <a href="07.html" class="chapter-card">
+      <div class="chapter-num">07</div>
+      <div class="chapter-content">
+        <div class="chapter-title">第7章节：请求体处理与数据校验</div>
+        
+        <div class="chapter-kw">
+          
+          <span class="kw-item">JSON请求体解析</span>
+          
+          <span class="kw-item">表单数据与文件上传</span>
+          
+          <span class="kw-item">复杂嵌套校验规则</span>
+          
+        </div>
+        
+      </div>
+    </a>
+  
+    <a href="08.html" class="chapter-card">
+      <div class="chapter-num">08</div>
+      <div class="chapter-content">
+        <div class="chapter-title">第8章节：响应模型与序列化策略</div>
+        
+        <div class="chapter-kw">
+          
+          <span class="kw-item">response_model参数</span>
+          
+          <span class="kw-item">字段排除与别名</span>
+          
+          <span class="kw-item">自定义JSON编码器</span>
+          
+        </div>
+        
+      </div>
+    </a>
+  
+    <a href="09.html" class="chapter-card">
+      <div class="chapter-num">09</div>
+      <div class="chapter-content">
+        <div class="chapter-title">第9章节：错误处理与自定义异常</div>
+        
+        <div class="chapter-kw">
+          
+          <span class="kw-item">HTTPException使用</span>
+          
+          <span class="kw-item">自定义异常处理器</span>
+          
+          <span class="kw-item">验证错误消息定制</span>
+          
+        </div>
+        
+      </div>
+    </a>
+  
+    <a href="10.html" class="chapter-card">
+      <div class="chapter-num">10</div>
+      <div class="chapter-content">
+        <div class="chapter-title">第10章节：中间件机制与请求拦截</div>
+        
+        <div class="chapter-kw">
+          
+          <span class="kw-item">内置中间件：CORS、GZip</span>
+          
+          <span class="kw-item">自定义中间件编写</span>
+          
+          <span class="kw-item">中间件执行顺序</span>
+          
+        </div>
+        
+      </div>
+    </a>
+  
+    <a href="11.html" class="chapter-card">
+      <div class="chapter-num">11</div>
+      <div class="chapter-content">
+        <div class="chapter-title">第11章节：路由与APIRouter模块化</div>
+        
+        <div class="chapter-kw">
+          
+          <span class="kw-item">APIRouter创建与挂载</span>
+          
+          <span class="kw-item">路由前缀与标签分组</span>
+          
+          <span class="kw-item">多应用组合</span>
+          
+        </div>
+        
+      </div>
+    </a>
+  
+    <a href="12.html" class="chapter-card">
+      <div class="chapter-num">12</div>
+      <div class="chapter-content">
+        <div class="chapter-title">第12章节：配置管理与环境变量</div>
+        
+        <div class="chapter-kw">
+          
+          <span class="kw-item">BaseSettings与.env文件</span>
+          
+          <span class="kw-item">多环境配置切换</span>
+          
+          <span class="kw-item">敏感信息处理</span>
+          
+        </div>
+        
+      </div>
+    </a>
+  
+    <a href="13.html" class="chapter-card">
+      <div class="chapter-num">13</div>
+      <div class="chapter-content">
+        <div class="chapter-title">第13章节：异步数据库集成SQLAlchemy</div>
+        
+        <div class="chapter-kw">
+          
+          <span class="kw-item">异步引擎与会话</span>
+          
+          <span class="kw-item">模型定义与迁移</span>
+          
+          <span class="kw-item">CRUD操作实现</span>
+          
+        </div>
+        
+      </div>
+    </a>
+  
+    <a href="14.html" class="chapter-card">
+      <div class="chapter-num">14</div>
+      <div class="chapter-content">
+        <div class="chapter-title">第14章节：认证与授权方案实现</div>
+        
+        <div class="chapter-kw">
+          
+          <span class="kw-item">OAuth2密码流程</span>
+          
+          <span class="kw-item">JWT令牌生成与验证</span>
+          
+          <span class="kw-item">依赖注入获取当前用户</span>
+          
+        </div>
+        
+      </div>
+    </a>
+  
+    <a href="15.html" class="chapter-card">
+      <div class="chapter-num">15</div>
+      <div class="chapter-content">
+        <div class="chapter-title">第15章节：后台任务与任务队列</div>
+        
+        <div class="chapter-kw">
+          
+          <span class="kw-item">BackgroundTasks使用</span>
+          
+          <span class="kw-item">Celery集成与配置</span>
+          
+          <span class="kw-item">任务状态跟踪</span>
+          
+        </div>
+        
+      </div>
+    </a>
+  
+    <a href="16.html" class="chapter-card">
+      <div class="chapter-num">16</div>
+      <div class="chapter-content">
+        <div class="chapter-title">第16章节：WebSocket实时通信</div>
+        
+        <div class="chapter-kw">
+          
+          <span class="kw-item">WebSocket端点定义</span>
+          
+          <span class="kw-item">连接管理与广播</span>
+          
+          <span class="kw-item">房间与频道实现</span>
+          
+        </div>
+        
+      </div>
+    </a>
+  
+    <a href="17.html" class="chapter-card">
+      <div class="chapter-num">17</div>
+      <div class="chapter-content">
+        <div class="chapter-title">第17章节：缓存策略与Redis集成</div>
+        
+        <div class="chapter-kw">
+          
+          <span class="kw-item">响应缓存装饰器</span>
+          
+          <span class="kw-item">Redis客户端异步操作</span>
+          
+          <span class="kw-item">缓存失效与更新</span>
+          
+        </div>
+        
+      </div>
+    </a>
+  
+    <a href="18.html" class="chapter-card">
+      <div class="chapter-num">18</div>
+      <div class="chapter-content">
+        <div class="chapter-title">第18章节：测试驱动开发与pytest</div>
+        
+        <div class="chapter-kw">
+          
+          <span class="kw-item">TestClient使用</span>
+          
+          <span class="kw-item">异步测试编写</span>
+          
+          <span class="kw-item">Mock与依赖覆盖</span>
+          
+        </div>
+        
+      </div>
+    </a>
+  
+    <a href="19.html" class="chapter-card">
+      <div class="chapter-num">19</div>
+      <div class="chapter-content">
+        <div class="chapter-title">第19章节：RESTful API设计原则与实现</div>
+        
+        <div class="chapter-kw">
+          
+          <span class="kw-item">资源命名与版本控制</span>
+          
+          <span class="kw-item">分页、过滤、排序</span>
+          
+          <span class="kw-item">HATEOAS实现</span>
+          
+        </div>
+        
+      </div>
+    </a>
+  
+    <a href="20.html" class="chapter-card">
+      <div class="chapter-num">20</div>
+      <div class="chapter-content">
+        <div class="chapter-title">第20章节：文件上传与处理优化</div>
+        
+        <div class="chapter-kw">
+          
+          <span class="kw-item">多文件上传</span>
+          
+          <span class="kw-item">流式处理大文件</span>
+          
+          <span class="kw-item">文件类型与大小校验</span>
+          
+        </div>
+        
+      </div>
+    </a>
+  
+    <a href="21.html" class="chapter-card">
+      <div class="chapter-num">21</div>
+      <div class="chapter-content">
+        <div class="chapter-title">第21章节：日志系统与监控接入</div>
+        
+        <div class="chapter-kw">
+          
+          <span class="kw-item">结构化日志配置</span>
+          
+          <span class="kw-item">日志级别与过滤</span>
+          
+          <span class="kw-item">集成Sentry等监控服务</span>
+          
+        </div>
+        
+      </div>
+    </a>
+  
+    <a href="22.html" class="chapter-card">
+      <div class="chapter-num">22</div>
+      <div class="chapter-content">
+        <div class="chapter-title">第22章节：数据库迁移与Alembic实战</div>
+        
+        <div class="chapter-kw">
+          
+          <span class="kw-item">迁移脚本生成</span>
+          
+          <span class="kw-item">自动迁移与手动调整</span>
+          
+          <span class="kw-item">多分支迁移管理</span>
+          
+        </div>
+        
+      </div>
+    </a>
+  
+    <a href="23.html" class="chapter-card">
+      <div class="chapter-num">23</div>
+      <div class="chapter-content">
+        <div class="chapter-title">第23章节：异步HTTP客户端与外部API调用</div>
+        
+        <div class="chapter-kw">
+          
+          <span class="kw-item">httpx异步请求</span>
+          
+          <span class="kw-item">重试与超时策略</span>
+          
+          <span class="kw-item">响应解析与错误处理</span>
+          
+        </div>
+        
+      </div>
+    </a>
+  
+    <a href="24.html" class="chapter-card">
+      <div class="chapter-num">24</div>
+      <div class="chapter-content">
+        <div class="chapter-title">第24章节：性能调优与并发压力测试</div>
+        
+        <div class="chapter-kw">
+          
+          <span class="kw-item">异步性能瓶颈分析</span>
+          
+          <span class="kw-item">数据库连接池优化</span>
+          
+          <span class="kw-item">Locust测试脚本编写</span>
+          
+        </div>
+        
+      </div>
+    </a>
+  
+    <a href="25.html" class="chapter-card">
+      <div class="chapter-num">25</div>
+      <div class="chapter-content">
+        <div class="chapter-title">第25章节：微服务架构与FastAPI服务拆分</div>
+        
+        <div class="chapter-kw">
+          
+          <span class="kw-item">服务边界划分原则</span>
+          
+          <span class="kw-item">内部API通信与gRPC</span>
+          
+          <span class="kw-item">服务发现与负载均衡</span>
+          
+        </div>
+        
+      </div>
+    </a>
+  
+    <a href="26.html" class="chapter-card">
+      <div class="chapter-num">26</div>
+      <div class="chapter-content">
+        <div class="chapter-title">第26章节：Docker容器化部署与编排</div>
+        
+        <div class="chapter-kw">
+          
+          <span class="kw-item">Dockerfile编写优化</span>
+          
+          <span class="kw-item">多阶段构建</span>
+          
+          <span class="kw-item">Docker Compose服务编排</span>
+          
+        </div>
+        
+      </div>
+    </a>
+  
+    <a href="27.html" class="chapter-card">
+      <div class="chapter-num">27</div>
+      <div class="chapter-content">
+        <div class="chapter-title">第27章节：CI/CD流水线集成</div>
+        
+        <div class="chapter-kw">
+          
+          <span class="kw-item">GitHub Actions配置</span>
+          
+          <span class="kw-item">自动化测试与构建</span>
+          
+          <span class="kw-item">持续部署到云平台</span>
+          
+        </div>
+        
+      </div>
+    </a>
+  
+    <a href="28.html" class="chapter-card">
+      <div class="chapter-num">28</div>
+      <div class="chapter-content">
+        <div class="chapter-title">第28章节：API网关与限流熔断</div>
+        
+        <div class="chapter-kw">
+          
+          <span class="kw-item">Kong或Nginx配置</span>
+          
+          <span class="kw-item">速率限制实现</span>
+          
+          <span class="kw-item">熔断与降级策略</span>
+          
+        </div>
+        
+      </div>
+    </a>
+  
+    <a href="29.html" class="chapter-card">
+      <div class="chapter-num">29</div>
+      <div class="chapter-content">
+        <div class="chapter-title">第29章节：安全加固与防护措施</div>
+        
+        <div class="chapter-kw">
+          
+          <span class="kw-item">SQL注入防护</span>
+          
+          <span class="kw-item">CSRF与XSS防御</span>
+          
+          <span class="kw-item">HTTPS与安全头配置</span>
+          
+        </div>
+        
+      </div>
+    </a>
+  
+    <a href="30.html" class="chapter-card">
+      <div class="chapter-num">30</div>
+      <div class="chapter-content">
+        <div class="chapter-title">第30章节：大型项目全流程实践</div>
+        
+        <div class="chapter-kw">
+          
+          <span class="kw-item">需求分析与接口设计</span>
+          
+          <span class="kw-item">分层架构与模块组织</span>
+          
+          <span class="kw-item">上线部署与监控优化</span>
+          
+        </div>
+        
+      </div>
+    </a>
+  
+  </div>
+
+  <div class="footer-note">
+  
+    <div class="footer-line">本单品课隶属于系列课「FastAPI」</div>
+    <div class="footer-line">系列课包含20门单品课，采用「入门、进阶和实战」递进式设计</div>
+    <div class="footer-line">系列课原价198元（9.9元×20门=198元），打包<span class="price-em">5折</span>购买，仅售 <span class="price-em">99元</span>（立省一半）</div>
+    <div class="footer-line">已购9.9元单品课的顾客，可<span class="price-em">补差价升级</span>至完整系列课</div>
+  
+  </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>第10章节：中间件机制与请求拦截</title>
+    <style>
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body {
+            background: linear-gradient(135deg, #e8f4f8 0%, #d1e9f0 100%);
+            font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+            padding: 20px;
+        }
+        .double-border {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: #ffffff;
+            border: 2px solid #f1c40f;
+            border-radius: 24px;
+            box-shadow: 0 20px 30px -15px rgba(0,0,0,0.2), inset 0 1px 0 0 #fff8e0;
+            overflow: hidden;
+        }
+        .container {
+            display: grid;
+            grid-template-columns: 260px minmax(0, 1fr);
+            gap: 0;
+        }
+        .sidebar {
+            background: #fefcf5;
+            border-right: 2px solid #fdebb3;
+            padding: 24px 16px;
+        }
+        .sidebar h3 {
+            font-size: 1.4rem;
+            color: #b45f06;
+            border-left: 5px solid #f39c12;
+            padding-left: 15px;
+            margin-bottom: 25px;
+        }
+        .chapter-list {
+            list-style: none;
+        }
+        .chapter-list li {
+            margin-bottom: 6px;
+        }
+        .chapter-list a {
+            display: block;
+            padding: 8px 12px;
+            text-decoration: none;
+            color: #2c3e50;
+            border-radius: 12px;
+            transition: all 0.2s;
+            font-weight: 500;
+        }
+        .chapter-list a:hover {
+            background: #fdebd0;
+            transform: translateX(3px);
+        }
+        .chapter-list .active {
+            background: #3b82f6;
+            color: white;
+            box-shadow: 0 2px 5px rgba(59,130,246,0.3);
+        }
+        .main-content {
+            padding: 30px 35px;
+            background: white;
+        }
+        .footer-nav {
+            margin-top: 45px;
+            padding-top: 20px;
+            border-top: 2px solid #f0e6d2;
+            display: flex;
+            justify-content: space-between;
+        }
+        .footer-nav a {
+            padding: 8px 24px;
+            background: #f1f5f9;
+            text-decoration: none;
+            color: #1e40af;
+            border-radius: 40px;
+            font-weight: 500;
+            transition: 0.2s;
+        }
+        .footer-nav a:hover {
+            background: #e2e8f0;
+            transform: translateY(-2px);
+        }
+        .wechat-cta {
+            background: linear-gradient(135deg, #3b82f6, #2563eb);
+            border: none;
+            border-radius: 14px;
+            padding: 18px 24px;
+            margin: 24px 0;
+            text-align: center;
+            font-size: 1.15rem;
+            color: #ffffff;
+            font-weight: 700;
+            box-shadow: 0 4px 20px rgba(37, 99, 235, 0.45), 0 1px 3px rgba(0,0,0,0.1);
+            letter-spacing: 0.5px;
+        }
+        .wechat-cta a {
+            color: inherit;
+            text-decoration: none;
+        }
+        .wechat-cta a:hover {
+            text-decoration: underline;
+        }
+        
+        /* 系列课推荐（章节底部相关知识点 + 弹窗） */
+        .kp-reco {
+            margin: 24px 0;
+            padding: 20px 22px;
+            background: linear-gradient(135deg, #fff8ed, #fef3e0);
+            border: 1.5px solid #f5c96b;
+            border-radius: 16px;
+        }
+        .kp-reco-title {
+            font-size: 1.1rem;
+            font-weight: 800;
+            color: #92400e;
+            margin-bottom: 6px;
+            text-align: center;
+        }
+        .kp-reco-sub {
+            font-size: 0.85rem;
+            color: #a16207;
+            margin-bottom: 16px;
+            line-height: 1.5;
+            text-align: center;
+        }
+        .kp-chip-row {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 10px;
+        }
+        .kp-chip {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            min-width: 260px;
+            max-width: 720px;
+            padding: 14px 22px;
+            background: #ffffff;
+            border: 1.5px solid #f0b429;
+            border-radius: 14px;
+            color: #92400e;
+            cursor: pointer;
+            font-family: inherit;
+            transition: all 0.15s;
+            text-align: center;
+        }
+        .kp-chip:hover {
+            background: #fef3c7;
+            transform: translateY(-1px);
+            box-shadow: 0 6px 16px rgba(240,180,41,0.28);
+        }
+        .kp-chip .chip-kp {
+            font-size: 1.05rem;
+            font-weight: 700;
+            color: #92400e;
+            line-height: 1.4;
+            overflow-wrap: anywhere;
+            word-break: break-word;
+        }
+        .kp-chip .chip-cta {
+            font-size: 0.82rem;
+            color: #b45309;
+            font-weight: 600;
+        }
+        /* 手势图标持续动效：左右往返轻推，连续循环 */
+        .kp-chip .cta-hand {
+            display: inline-block;
+            font-size: 1.8em;
+            margin-right: 10px;
+            vertical-align: middle;
+            animation: hand-tap 1.2s ease-in-out infinite;
+            will-change: transform;
+        }
+        @keyframes hand-tap {
+            0%, 100% { transform: translateX(0); }
+            50%      { transform: translateX(7px); }
+        }
+        /* 文字相对手势下移 3px，视觉中线对齐 */
+        .kp-chip .cta-text {
+            position: relative;
+            top: 3px;
+        }
+        .kp-reco-hint {
+            margin-top: 12px;
+            font-size: 0.82rem;
+            color: #b45309;
+            font-weight: 600;
+        }
+        .kp-reco-reason {
+            margin-top: 16px;
+            background: #f0fdf4;
+            border: 1px solid #bbf7d0;
+            border-left: 3px solid #22c55e;
+            border-radius: 10px;
+            padding: 12px 16px;
+            line-height: 1.7;
+        }
+        .kp-reco-reason .reason-head {
+            font-size: 0.88rem;
+            font-weight: 700;
+            color: #166534;
+            margin-bottom: 6px;
+        }
+        .kp-reco-reason .reason-body {
+            font-size: 0.85rem;
+            color: #166534;
+        }
+        .kp-reco-reason .reason-para {
+            margin-bottom: 8px;
+        }
+        .kp-reco-reason .reason-para:last-child {
+            margin-bottom: 0;
+        }
+        .series-modal {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.5);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+            padding: 20px;
+        }
+        .series-modal.open { display: flex; }
+        .series-modal-dialog {
+            background: #fff;
+            border-radius: 20px;
+            max-width: 600px;
+            width: 100%;
+            max-height: 85vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            box-shadow: 0 24px 60px rgba(0,0,0,0.3);
+        }
+        .series-modal-header {
+            position: relative;
+            padding: 18px 22px;
+            border-bottom: 1px solid #fdebb3;
+            background: #fffbeb;
+        }
+        .series-modal-header h3 {
+            margin: 0;
+            text-align: center;
+            line-height: 1.4;
+            padding: 0 40px;
+        }
+        .series-modal-kp {
+            display: block;
+            font-size: 1.05rem;
+            color: #92400e;
+            font-weight: 800;
+            overflow-wrap: anywhere;
+            word-break: break-word;
+        }
+        .series-modal-sub {
+            display: block;
+            margin-top: 4px;
+            font-size: 0.78rem;
+            color: #a1917c;
+            font-weight: 400;
+        }
+        .series-modal-close {
+            position: absolute;
+            top: 14px;
+            right: 16px;
+            border: none;
+            background: #fdebb3;
+            color: #92400e;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            font-size: 1rem;
+            cursor: pointer;
+            font-weight: 700;
+            line-height: 1;
+        }
+        .series-modal-close:hover { background: #f5c96b; }
+        .series-modal-body {
+            padding: 8px 14px;
+            overflow-y: auto;
+        }
+        .series-outcome {
+            margin: 6px 6px 12px;
+            background: #f0fdf4;
+            border: 1px solid #bbf7d0;
+            border-left: 3px solid #22c55e;
+            border-radius: 10px;
+            padding: 12px 14px;
+            line-height: 1.6;
+        }
+        .series-outcome .series-outcome-head {
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: #166534;
+            margin-bottom: 4px;
+        }
+        .series-outcome .series-outcome-body {
+            font-size: 0.85rem;
+            color: #166534;
+        }
+        .series-title-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 11px 12px;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: background 0.15s;
+            border-bottom: 1px dashed #f5e6c8;
+        }
+        .series-title-item:last-child { border-bottom: none; }
+        .series-title-item:hover { background: #fff7e0; }
+        .series-title-item .idx {
+            flex-shrink: 0;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: #fef3c7;
+            color: #b45309;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.75rem;
+            font-weight: 700;
+        }
+        .series-title-item .t {
+            flex: 1;
+            min-width: 0;
+            font-size: 0.92rem;
+            color: #2c3e50;
+            font-weight: 500;
+            line-height: 1.35;
+        }
+        .series-title-item .tag {
+            flex-shrink: 0;
+            font-size: 0.7rem;
+            color: #16a34a;
+            background: #dcfce7;
+            border-radius: 6px;
+            padding: 2px 7px;
+            font-weight: 700;
+        }
+        .series-title-item .lvl {
+            flex-shrink: 0;
+            font-size: 0.72rem;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 999px;
+            margin-left: 4px;
+            white-space: nowrap;
+        }
+        .series-title-item .lvl-intro { color: #15803d; background: #dcfce7; }
+        .series-title-item .lvl-adv { color: #1d4ed8; background: #dbeafe; }
+        .series-title-item .lvl-prac { color: #c2410c; background: #ffedd5; }
+        .series-title-item .copy-icon { color: #d1a24a; font-size: 0.9rem; flex-shrink: 0; }
+        .series-modal-footer {
+            padding: 16px 22px;
+            border-top: 1px solid #fdebb3;
+            background: #fffbeb;
+            text-align: center;
+        }
+        .series-copy-all {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            width: 100%;
+            padding: 12px;
+            background: linear-gradient(135deg, #16a34a, #15803d);
+            color: #fff;
+            border: none;
+            border-radius: 999px;
+            font-weight: 700;
+            font-size: 1rem;
+            cursor: pointer;
+            margin-bottom: 12px;
+            font-family: inherit;
+            box-shadow: 0 4px 14px rgba(22,163,74,0.35);
+            transition: all 0.15s;
+        }
+        .series-copy-all:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 8px 20px rgba(22,163,74,0.45);
+            filter: brightness(1.06);
+        }
+        .series-copy-all svg {
+            flex: 0 0 auto;
+        }
+        .series-buy-lead {
+            font-weight: 700;
+            font-size: 0.92rem;
+            color: #c2410c;
+        }
+        .series-buy-note {
+            margin-top: 8px;
+            font-size: 0.8rem;
+            color: #a16207;
+        }
+        .copy-toast {
+            position: fixed;
+            left: 50%;
+            bottom: 40px;
+            transform: translateX(-50%) translateY(20px);
+            background: #1f2937;
+            color: #fff;
+            padding: 10px 22px;
+            border-radius: 999px;
+            font-size: 0.9rem;
+            opacity: 0;
+            transition: all 0.25s;
+            pointer-events: none;
+            z-index: 10000;
+            max-width: 86vw;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+        }
+        .copy-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+        h2 { color: #1e3a8a; border-left: 6px solid #f59e0b; padding-left: 15px; margin: 20px 0 15px; }
+        h3 { color: #2c3e50; margin: 20px 0 10px; }
+        h4 { color: #555; margin: 18px 0 8px; font-size: 1.05em; border-left: 3px solid #ccc; padding-left: 10px; }
+        p { margin-bottom: 14px; }
+        ul, ol { margin-bottom:14px; padding-left:1.5em; }
+        li { margin-bottom:6px; }
+        strong { color: #b45f06; }
+        code {
+            background: #fef9c3; color: #92400e; font-family: 'JetBrains Mono', 'Consolas', monospace;
+            padding: 1px 7px; border-radius: 4px; font-size: 0.9em;
+        }
+        pre {
+            background: #2d2f36; color: #f8f8f2; padding: 15px; border-radius: 12px;
+            overflow-x: auto; font-family: 'JetBrains Mono', monospace; margin: 15px 0;
+        }
+        pre code {
+            background: none; color: inherit; padding: 0; border-radius: 0; font-size: inherit;
+        }
+        table {
+            width: 100%; border-collapse: collapse; margin: 15px 0; background: #fefce8;
+        }
+        th, td {
+            border: 1px solid #fcd34d; padding: 10px; text-align: left;
+        }
+        th { background: #fffbeb; }
+        .tip, .warning, .highlight {
+            padding: 12px 18px; border-radius: 16px; margin: 15px 0;
+        }
+        .tip { background: #e0f2fe; border-left: 6px solid #0ea5e9; }
+        .warning { background: #fee2e2; border-left: 6px solid #ef4444; }
+        .highlight { background: #fef9c3; border: 1px solid #facc15; }
+        .experience-tips {
+            list-style: none; padding: 12px 18px; margin: 15px 0;
+            background: #f0fdf4; border-left: 6px solid #22c55e;
+            border-radius: 16px;
+        }
+        .experience-tips li {
+            margin-bottom: 10px; padding-left: 8px;
+        }
+        .experience-tips li:last-child { margin-bottom: 0; }
+        .diagram { text-align: center; margin: 22px 0; overflow-x: auto; }
+        .diagram svg { max-width: 100%; height: auto; }
+        @media (max-width: 860px) {
+            .container { grid-template-columns: 1fr; }
+            .sidebar { border-right: none; border-bottom: 2px solid #fdebb3; }
+            .main-content { padding: 22px 16px; }
+        }
+    </style>
+    <script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+
+<div class="double-border">
+<div class="container">
+    <div class="sidebar">
+        <h3>📚 课程目录</h3>
+        <ul class="chapter-list">
+            <li><a href="01.html">第1章节：异步Web框架演进与FastAPI定位</a></li>
+<li><a href="02.html">第2章节：类型提示与Pydantic模型基础</a></li>
+<li><a href="03.html">第3章节：路径操作装饰器与请求方法</a></li>
+<li><a href="04.html">第4章节：依赖注入机制与生命周期</a></li>
+<li><a href="05.html">第5章节：异步特性与并发处理</a></li>
+<li><a href="06.html">第6章节：OpenAPI规范与自动文档生成</a></li>
+<li><a href="07.html">第7章节：请求体处理与数据校验</a></li>
+<li><a href="08.html">第8章节：响应模型与序列化策略</a></li>
+<li><a href="09.html">第9章节：错误处理与自定义异常</a></li>
+<li><a href="10.html" class="active">第10章节：中间件机制与请求拦截</a></li>
+<li><a href="11.html">第11章节：路由与APIRouter模块化</a></li>
+<li><a href="12.html">第12章节：配置管理与环境变量</a></li>
+<li><a href="13.html">第13章节：异步数据库集成SQLAlchemy</a></li>
+<li><a href="14.html">第14章节：认证与授权方案实现</a></li>
+<li><a href="15.html">第15章节：后台任务与任务队列</a></li>
+<li><a href="16.html">第16章节：WebSocket实时通信</a></li>
+<li><a href="17.html">第17章节：缓存策略与Redis集成</a></li>
+<li><a href="18.html">第18章节：测试驱动开发与pytest</a></li>
+<li><a href="19.html">第19章节：RESTful API设计原则与实现</a></li>
+<li><a href="20.html">第20章节：文件上传与处理优化</a></li>
+<li><a href="21.html">第21章节：日志系统与监控接入</a></li>
+<li><a href="22.html">第22章节：数据库迁移与Alembic实战</a></li>
+<li><a href="23.html">第23章节：异步HTTP客户端与外部API调用</a></li>
+<li><a href="24.html">第24章节：性能调优与并发压力测试</a></li>
+<li><a href="25.html">第25章节：微服务架构与FastAPI服务拆分</a></li>
+<li><a href="26.html">第26章节：Docker容器化部署与编排</a></li>
+<li><a href="27.html">第27章节：CI/CD流水线集成</a></li>
+<li><a href="28.html">第28章节：API网关与限流熔断</a></li>
+<li><a href="29.html">第29章节：安全加固与防护措施</a></li>
+<li><a href="30.html">第30章节：大型项目全流程实践</a></li>
+        </ul>
+    </div>
+    <div class="main-content">
+        <h2>第10章节：中间件机制与请求拦截</h2>
+        <h3>10.1 内置中间件：CORS、GZip</h3>
+<p>咱们先聊一个生活里的场景。你去一家大公司办事，门口有个前台小姐姐。她不管你进去找谁、办什么事，所有访客都得先经过她这一关：登记、查证件、发访客牌。这个“前台”就是中间件（Middleware）在程序世界里的形象比喻——它夹在“请求进来”和“业务代码处理”之间，对所有请求统一做一层加工或检查。</p>
+<p>FastAPI 里中间件的工作机制就是这样：每个请求进来，先穿过一层层中间件，最后才到达你写的路由函数；路由函数返回响应后，响应还要再反向穿过这些中间件，才最终发给浏览器。理解这一点，后面讲执行顺序就轻松了。</p>
+<p>FastAPI 本身就带了一些“开箱即用”的中间件，新手最常用到的两个是 CORS 和 GZip。咱们一个一个说。</p>
+<p><strong>CORS 中间件：解决“跨域”这道门禁</strong></p>
+<p>先讲个真实踩坑故事。我刚开始学 Web 的时候，前端页面跑在 <code>http://localhost:3000</code>，后端 FastAPI 跑在 <code>http://localhost:8000</code>。前端用 <code>fetch</code> 一请求后端，浏览器控制台立刻红字报错，大意是“被 CORS 策略阻止了”。当时我一脸懵：接口用浏览器直接打开明明是通的啊？</p>
+<p>原因在于浏览器的<strong>同源策略</strong>：协议、域名、端口三者只要有一个不同，就算“跨源”。跨源请求默认被浏览器拦下，除非服务器明确说“我允许你访问”。CORS（Cross-Origin Resource Sharing，跨源资源共享）就是服务器用来“发通行证”的机制。</p>
+<p>在 FastAPI 里加 CORS 中间件非常简单：</p>
+<pre><code class="language-python">from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+app = FastAPI()
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[&quot;http://localhost:3000&quot;],  # 允许哪些源访问
+    allow_credentials=True,                   # 是否允许携带 Cookie
+    allow_methods=[&quot;*&quot;],                      # 允许的 HTTP 方法
+    allow_headers=[&quot;*&quot;],                      # 允许的请求头
+)</code></pre>
+<p>这里有几个坑，我提前给你标出来：</p>
+<ul>
+<li><code>allow_origins</code> 千万别在生产环境图省事写 <code>[&quot;*&quot;]</code>，尤其是同时开了 <code>allow_credentials=True</code> 的时候。按 CORS 规范，这两者不能同时为通配，浏览器会直接拒绝。正确做法是把真实的前端域名列进去。</li>
+<li>开发阶段如果前端端口老变，可以临时用通配，但上线前一定要收紧。这是安全底线。</li>
+<li>CORS 是<strong>浏览器</strong>在管，不是服务器在管。你用 curl 或 Postman 测接口永远是通的，别以为通了就没问题，一定要用真实浏览器验证。</li>
+</ul>
+<div class="tip">提示：CORS 报错时，先看浏览器 Network 面板里那个请求的 Response Headers 有没有 <code>Access-Control-Allow-Origin</code>。没有，说明服务器没发通行证；有但对不上你的源，说明配置写错了。这个排查顺序能帮你省下大量时间。</div>
+<p><strong>GZip 中间件：给响应“打包压缩”</strong></p>
+<p>再说 GZip。你有没有发现，打开某些网站时，Network 面板里响应体大小写着“xx KB（传输时 yy KB）”？那个缩小的数字就是压缩的功劳。GZip 中间件会把响应内容压缩后再发出去，浏览器收到自动解压，用户无感知，但省了带宽、快了加载。</p>
+<p>FastAPI 加 GZip 也是一行的事：</p>
+<pre><code class="language-python">from fastapi.middleware.gzip import GZipMiddleware
+
+app.add_middleware(GZipMiddleware, minimum_size=1000)</code></pre>
+<p><code>minimum_size</code> 的意思是“响应体小于这个字节数就不压缩”。为啥要设阈值？因为压缩本身也要花 CPU，几十字节的小响应压完可能反而更大，得不偿失。一般设成 500 到 1000 字节比较合适。</p>
+<ul>
+<li>GZip 主要针对文本类响应（JSON、HTML、纯文本）效果明显，对已经压缩过的图片、视频基本没收益，别指望它给图片“瘦身”。</li>
+<li>如果你前面还挂了 Nginx 之类的反向代理，注意别“双重压缩”。通常让代理层统一做压缩更省事，应用层就别重复开了。</li>
+</ul>
+<h3>10.2 自定义中间件编写</h3>
+<p>内置中间件解决的是通用问题，但实际项目里你经常需要“自己的前台”。比如：给每个请求打一个唯一 ID 方便排查日志、统计接口耗时、统一校验某个请求头、记录访问来源……这些都属于自定义中间件的活儿。</p>
+<p>FastAPI 写自定义中间件有两种常见姿势，我给你分别说清楚，你按场景选。</p>
+<p><strong>姿势一：<code>@app.middleware(&quot;http&quot;)</code> 装饰器</strong></p>
+<p>这是最直观的写法，适合绝大多数场景：</p>
+<pre><code class="language-python">import time
+from fastapi import FastAPI, Request
+
+app = FastAPI()
+
+@app.middleware(&quot;http&quot;)
+async def add_process_time_header(request: Request, call_next):
+    start = time.perf_counter()
+    response = await call_next(request)   # 放行，去执行后续中间件和路由
+    cost = time.perf_counter() - start
+    response.headers[&quot;X-Process-Time&quot;] = f&quot;{cost:.4f}&quot;
+    return response</code></pre>
+<p>咱们拆解一下这段代码，新手最容易卡在三个地方：</p>
+<ul>
+<li>参数 <code>call_next</code> 是个“放行开关”。你调用 <code>await call_next(request)</code>，请求才会继续往下走，最终到达路由函数，并拿回响应对象。不调用它，请求就卡死在你这层了。</li>
+<li><code>call_next</code> 之前写的代码，是在“请求进来时”执行；之后写的代码，是在“响应返回时”执行。这个前后夹击的结构，正是中间件能做“计时”“加响应头”的原因。</li>
+<li>一定要 <code>await</code>。中间件函数是异步的，忘了 await 会拿到一个协程对象而不是响应，报错信息还挺绕。</li>
+</ul>
+<p><strong>姿势二：基于 <code>BaseHTTPMiddleware</code> 的类写法</strong></p>
+<p>当中间件逻辑比较复杂、需要复用、或者要带配置参数时，用类更清爽：</p>
+<pre><code class="language-python">from starlette.middleware.base import BaseHTTPMiddleware
+from fastapi import Request
+
+class RequestIDMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request: Request, call_next):
+        request_id = request.headers.get(&quot;X-Request-ID&quot;, &quot;unknown&quot;)
+        response = await call_next(request)
+        response.headers[&quot;X-Request-ID&quot;] = request_id
+        return response
+
+app.add_middleware(RequestIDMiddleware)</code></pre>
+<p>两种写法本质是一回事，装饰器版内部也是包了一层。我的经验是：一次性小逻辑用装饰器，要注册多次或带参数就用类。</p>
+<div class="warning">警告：自定义中间件里<strong>千万别吞异常</strong>。如果你在 <code>call_next</code> 外面套了 <code>try/except</code> 又没重新抛出，路由里抛的异常会被你悄悄吃掉，前端只看到 500 却查不到原因。要捕获就记完日志再 <code>raise</code>，或者交给 FastAPI 的异常处理器统一管。</div>
+<p>再分享几个实战避坑点：</p>
+<ul>
+<li>中间件里拿到的 <code>request</code> 是“流式”的，如果你在中间件里读了请求体（<code>await request.body()</code>），后面的路由可能就读不到了。要在中间件里读 body，得用特殊手段缓存，新手阶段建议别在中间件里碰请求体。</li>
+<li>中间件对<strong>所有</strong>请求生效，包括静态文件、健康检查。别在里面写重逻辑，否则每个请求都背这个开销。</li>
+<li>想只对部分路由生效？中间件做不到“按路由挑”，那属于依赖（Dependency）的范畴。中间件是“全局门卫”，依赖是“具体房间的检查员”，两者定位不同，别混用。</li>
+</ul>
+<h3>10.3 中间件执行顺序</h3>
+<p>这块是新手最容易犯迷糊的地方，我用一个生活场景帮你一次记牢。</p>
+<p>想象你进大楼要过两道安检：先过大门安检 A，再过内门安检 B，然后到办公室办事。办完事出来，你得<strong>倒着</strong>再过一遍：先出内门 B，再出大门 A。中间件的执行顺序完全一样——<strong>请求阶段按注册顺序正着走，响应阶段按注册顺序倒着走</strong>。</p>
+<p>看个具体例子，注册顺序是 A 然后 B：</p>
+<pre><code class="language-python">@app.middleware(&quot;http&quot;)
+async def middleware_a(request: Request, call_next):
+    print(&quot;A 请求前&quot;)
+    response = await call_next(request)
+    print(&quot;A 响应后&quot;)
+    return response
+
+@app.middleware(&quot;http&quot;)
+async def middleware_b(request: Request, call_next):
+    print(&quot;B 请求前&quot;)
+    response = await call_next(request)
+    print(&quot;B 响应后&quot;)
+    return response</code></pre>
+<p>输出会是：</p>
+<pre><code class="language-text">A 请求前
+B 请求前
+B 响应后
+A 响应后</code></pre>
+<p>为什么是这个顺序？因为 A 先被注册，它包裹在外层；B 后注册，包裹在内层。请求像剥洋葱一样从外往里，响应再从里往外。这个“洋葱模型”你一画就懂了：</p>
+<div class="diagram">
+<svg viewBox="0 0 800 260" xmlns="http://www.w3.org/2000/svg">
+  <rect x="40" y="20" width="720" height="220" rx="12" fill="#F0F7FF" stroke="#4A90D9" stroke-width="2"/>
+  <text x="400" y="52" text-anchor="middle" fill="#1A3A5C" font-size="20" font-weight="bold">中间件洋葱模型（注册顺序 A → B）</text>
+  <rect x="80" y="75" width="640" height="140" rx="10" fill="#E8F4E8" stroke="#2E7D32" stroke-width="1.5"/>
+  <text x="400" y="100" text-anchor="middle" fill="#2E7D32" font-size="16" font-weight="bold">中间件 A（最外层）</text>
+  <rect x="180" y="115" width="440" height="80" rx="8" fill="#FFF3E0" stroke="#EF6C00" stroke-width="1.5"/>
+  <text x="400" y="140" text-anchor="middle" fill="#EF6C00" font-size="16" font-weight="bold">中间件 B（内层）</text>
+  <rect x="290" y="150" width="220" height="35" rx="6" fill="#FCE4EC" stroke="#C2185B" stroke-width="1.5"/>
+  <text x="400" y="173" text-anchor="middle" fill="#C2185B" font-size="14" font-weight="bold">路由函数</text>
+</svg>
+</div>
+<p>理解了这张图，两个常见坑你就自动避开了：</p>
+<ul>
+<li><strong>坑一：以为后注册的先执行。</strong> 很多人凭直觉以为“后加的覆盖前面的”，结果在请求前处理里写反了逻辑。记住：请求阶段先注册的先跑，响应阶段后注册的先跑。</li>
+<li><strong>坑二：在内置中间件和自定义中间件混用时搞混顺序。</strong> 比如你同时加了 CORS 和自定义日志中间件，谁先谁后会影响日志里能不能看到 CORS 加的响应头。原则是：<strong>越靠近“出入口”的通用能力（如 CORS）越晚注册，让它处在最外层</strong>；业务相关的日志、计时放内层。这样 CORS 的响应头能盖到最终响应上，日志也能记录到完整链路。</li>
+</ul>
+<p>再给你一个判断小技巧：如果你想让某个中间件“最后处理响应”，就把它<strong>先注册</strong>；想让它在请求时“最先看到请求”，也是<strong>先注册</strong>。请求入口和响应出口，先注册的永远站在最外边。</p>
+<div class="tip">提示：调试执行顺序时，别靠猜。就在每个中间件里打一行 <code>print</code>，跑一个请求看控制台输出顺序，一目了然。这是最快建立直觉的办法，比看文档十遍都管用。</div>
+<p>最后提醒一句：中间件是强大的“全局拦截器”，但也是个“全局开销”。数量别堆太多，每个请求都要穿一遍；真正需要“按路由精细化控制”的，去用依赖（Dependency）和异常处理器，各司其职，架构才清爽。</p>
+        <div class="highlight"><p><strong>本章节小结：</strong>这是最快建立直觉的办法，比看文档十遍都管用。最后提醒一句：中间件是强大的“全局拦截器”，但也是个“全局开销”。数量别堆太多，每个请求都要穿一遍；真正需要“按路由精细化控制”的，去用依赖（Dependency）和异常处理器，各司其职，架构才清爽。</p></div>
+        <div class="kp-reco">
+        <div class="kp-reco-title">📚 本章节相关系列课推荐</div>
+        <div class="kp-chip-row">
+            <button type="button" class="kp-chip" data-idx="0"><span class="chip-kp">《FastAPI中间件机制与请求拦截设计全解》</span><span class="chip-cta"><span class="cta-hand">👉</span><span class="cta-text">点击查看系列课的20门课程标题</span></span></button>
+        </div>
+        <div class="kp-reco-reason"><div class="reason-head">💡 本系列课推荐理由</div><div class="reason-body"><div class="reason-para">本章带你认识了 CORS、GZip 等内置中间件和自定义中间件的写法，但真正落地时，请求拦截顺序错乱、跨域配置失效、性能损耗这些坑一个都躲不掉。</div><div class="reason-para">这套系列课从执行顺序的底层链路讲起，一路拆到跨域、压缩、鉴权、日志、限流等真实拦截场景，让你不再靠试错堆代码，而是能独立设计出一条清晰可控的请求处理管道，遇到线上问题也能快速定位到是哪一层中间件在捣乱。</div></div></div>
+    </div>
+<div class="series-modal" id="series-modal">
+    <div class="series-modal-dialog">
+        <div class="series-modal-header">
+            <h3 id="series-modal-title">系列课目录</h3>
+            <button type="button" class="series-modal-close" id="series-modal-close">✕</button>
+        </div>
+        <div class="series-modal-body" id="series-modal-body"></div>
+        <div class="series-modal-footer">
+            <button type="button" class="series-copy-all" id="series-copy-all"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path></svg>点击一键复制系列课全部标题</button>
+            <div class="series-buy-lead">将系列课标题发给我们，购买相应系列课</div>
+            <div class="series-buy-note">系列课原价198元（9.9元×20门=198元），打包5折购买，仅售 99元（立省一半）</div>
+        </div>
+    </div>
+</div>
+<div class="copy-toast" id="copy-toast"></div>
+<script type="application/json" id="series-reco-data">[{"kp": "FastAPI中间件机制与请求拦截设计全解", "industry": "", "titles": ["FastAPI中间件机制全景学习路径快速上手", "请求拦截管道从零开始轻松入门", "内置CORS与GZip中间件配置快速入门", "自定义中间件编写方法零基础入门", "中间件执行顺序与请求生命周期轻松上手", "FastAPI请求拦截体系知识框架零基础上手", "内置中间件CORS跨域配置精讲", "GZip压缩中间件性能调优核心解析", "自定义中间件函数签名与编写要点详解", "中间件执行顺序底层链路深度解析", "请求拦截与响应改写机制核心剖析", "中间件异常捕获与错误传递深度剖析", "多层中间件叠加顺序优化进阶技巧从入门到精通", "跨域配置失效问题排查与修复实战", "中间件执行顺序错乱诊断案例实战", "请求耗时统计中间件开发专项实战", "鉴权拦截中间件项目实战", "请求日志与链路追踪中间件实战详解", "限流与熔断中间件设计落地实战", "FastAPI请求处理全链路中间件综合实战"], "levels": ["入门", "入门", "入门", "入门", "入门", "入门", "进阶", "进阶", "进阶", "进阶", "进阶", "进阶", "进阶", "实战", "实战", "实战", "实战", "实战", "实战", "实战"], "outcome": "学完能够独立编写自定义中间件并理清多层中间件的执行顺序，熟练配置 CORS 与 GZip 解决跨域和压缩问题，用中间件实现请求日志、耗时统计与限流拦截，并能排查中间件引发的响应异常。", "course": "Web框架FastAPI核心概念通识", "lesson": 10}]</script>
+<script>(function(){
+  var dataEl = document.getElementById('series-reco-data');
+  var reco = [];
+  try { reco = JSON.parse(dataEl.textContent); } catch (e) { reco = []; }
+  var modal = document.getElementById('series-modal');
+  var titleEl = document.getElementById('series-modal-title');
+  var bodyEl = document.getElementById('series-modal-body');
+  var copyAllBtn = document.getElementById('series-copy-all');
+  var toast = document.getElementById('copy-toast');
+  if (!modal) return;
+  var currentIdx = null;
+  function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  function openModal(){ modal.classList.add('open'); document.body.style.overflow = 'hidden'; }
+  function closeModal(){ modal.classList.remove('open'); document.body.style.overflow = ''; }
+  function openKp(i){
+    if (!reco[i]) return;
+    currentIdx = i;
+    var entry = reco[i];
+    var srcTxt = '';
+    if (entry.course) {
+      srcTxt = '课程来源：《' + esc(entry.course) + '》'
+             + (entry.lesson ? ('第' + entry.lesson + '章节') : '');
+    }
+    titleEl.innerHTML = '<span class="series-modal-kp">' + esc(entry.kp) + '</span>'
+                      + '<span class="series-modal-sub">' + srcTxt + '</span>';
+    var items = '';
+    if (entry.outcome) {
+      items += '<div class="series-outcome">'
+             + '<div class="series-outcome-head">🎯 本系列课学习收获</div>'
+             + '<div class="series-outcome-body">' + esc(entry.outcome) + '</div>'
+             + '</div>';
+    }
+    for (var j = 0; j < entry.titles.length; j++) {
+      var lvl = (entry.levels && entry.levels[j]) ? entry.levels[j] : '';
+      var lvlCls = lvl === '入门' ? 'lvl-intro' : (lvl === '进阶' ? 'lvl-adv' : (lvl === '实战' ? 'lvl-prac' : ''));
+      items += '<div class="series-title-item"><span class="idx">' + (j+1) + '</span>'
+             + '<span class="t">' + esc(entry.titles[j]) + '</span>'
+             + (lvlCls ? '<span class="lvl ' + lvlCls + '">' + esc(lvl) + '</span>' : '')
+             + '</div>';
+    }
+    bodyEl.innerHTML = items;
+    openModal();
+  }
+  document.querySelectorAll('.kp-chip').forEach(function(c){
+    c.addEventListener('click', function(){ openKp(parseInt(c.getAttribute('data-idx'), 10)); });
+  });
+  var closeBtn = document.getElementById('series-modal-close');
+  if (closeBtn) closeBtn.addEventListener('click', closeModal);
+  modal.addEventListener('click', function(e){ if (e.target === modal) closeModal(); });
+  document.addEventListener('keydown', function(e){ if (e.key === 'Escape') closeModal(); });
+  var toastTimer = null;
+  function showToast(msg){
+    toast.textContent = msg;
+    toast.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ toast.classList.remove('show'); }, 2400);
+  }
+  function copyText(text){
+    var n = text.split('\n').filter(function(l){ return l && l.indexOf('课程来源：') !== 0; }).length;
+    function fallback(){
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.top = '0';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+      showToast(ok ? '已复制 ' + n + ' 门课程标题' : '复制失败，请长按手动复制');
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function(){ showToast('已复制 ' + n + ' 门课程标题'); }).catch(fallback);
+    } else {
+      fallback();
+    }
+  }
+  if (copyAllBtn) copyAllBtn.addEventListener('click', function(){
+    if (currentIdx == null || !reco[currentIdx]) return;
+    var entry = reco[currentIdx];
+    // 行业领域前缀随标题回流，让后续生成目录/内容时能锁定行业、不偏离
+    var kpLabel = entry.industry ? (entry.industry + '：' + entry.kp) : entry.kp;
+    var lines = [];
+    // 首行「来源课程」标识：顾客发回来时即使被平台截断，也能定位到哪门课第几章
+    if (entry.course) {
+      lines.push('课程来源：《' + entry.course + '》' + (entry.lesson ? ('第' + entry.lesson + '章节') : ''));
+    }
+    for (var j = 0; j < entry.titles.length; j++) {
+      var lvl = (entry.levels && entry.levels[j]) ? entry.levels[j] : '';
+      lines.push('【' + kpLabel + '】【' + lvl + '】 ' + entry.titles[j]);
+    }
+    copyText(lines.join('\n'));
+  });
+})();</script>
+        <div class="footer-nav"> <a href="09.html">← 上一章节</a> <a href="index.html">📖 返回目录</a> <a href="11.html">下一章节 →</a> </div>
+        <div class="wechat-cta"><a href="https://docs.qq.com/doc/DUHdQUWdOdXJEQkJr" target="_blank">👉点击链接，掌握实操落地方法</a></div>
+    </div>
+</div>
+</div>
+</body>
+</html>

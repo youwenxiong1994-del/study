@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>第14章节：认证与授权方案实现</title>
+    <style>
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body {
+            background: linear-gradient(135deg, #e8f4f8 0%, #d1e9f0 100%);
+            font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+            padding: 20px;
+        }
+        .double-border {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: #ffffff;
+            border: 2px solid #f1c40f;
+            border-radius: 24px;
+            box-shadow: 0 20px 30px -15px rgba(0,0,0,0.2), inset 0 1px 0 0 #fff8e0;
+            overflow: hidden;
+        }
+        .container {
+            display: grid;
+            grid-template-columns: 260px minmax(0, 1fr);
+            gap: 0;
+        }
+        .sidebar {
+            background: #fefcf5;
+            border-right: 2px solid #fdebb3;
+            padding: 24px 16px;
+        }
+        .sidebar h3 {
+            font-size: 1.4rem;
+            color: #b45f06;
+            border-left: 5px solid #f39c12;
+            padding-left: 15px;
+            margin-bottom: 25px;
+        }
+        .chapter-list {
+            list-style: none;
+        }
+        .chapter-list li {
+            margin-bottom: 6px;
+        }
+        .chapter-list a {
+            display: block;
+            padding: 8px 12px;
+            text-decoration: none;
+            color: #2c3e50;
+            border-radius: 12px;
+            transition: all 0.2s;
+            font-weight: 500;
+        }
+        .chapter-list a:hover {
+            background: #fdebd0;
+            transform: translateX(3px);
+        }
+        .chapter-list .active {
+            background: #3b82f6;
+            color: white;
+            box-shadow: 0 2px 5px rgba(59,130,246,0.3);
+        }
+        .main-content {
+            padding: 30px 35px;
+            background: white;
+        }
+        .footer-nav {
+            margin-top: 45px;
+            padding-top: 20px;
+            border-top: 2px solid #f0e6d2;
+            display: flex;
+            justify-content: space-between;
+        }
+        .footer-nav a {
+            padding: 8px 24px;
+            background: #f1f5f9;
+            text-decoration: none;
+            color: #1e40af;
+            border-radius: 40px;
+            font-weight: 500;
+            transition: 0.2s;
+        }
+        .footer-nav a:hover {
+            background: #e2e8f0;
+            transform: translateY(-2px);
+        }
+        .wechat-cta {
+            background: linear-gradient(135deg, #3b82f6, #2563eb);
+            border: none;
+            border-radius: 14px;
+            padding: 18px 24px;
+            margin: 24px 0;
+            text-align: center;
+            font-size: 1.15rem;
+            color: #ffffff;
+            font-weight: 700;
+            box-shadow: 0 4px 20px rgba(37, 99, 235, 0.45), 0 1px 3px rgba(0,0,0,0.1);
+            letter-spacing: 0.5px;
+        }
+        .wechat-cta a {
+            color: inherit;
+            text-decoration: none;
+        }
+        .wechat-cta a:hover {
+            text-decoration: underline;
+        }
+        
+        /* 系列课推荐（章节底部相关知识点 + 弹窗） */
+        .kp-reco {
+            margin: 24px 0;
+            padding: 20px 22px;
+            background: linear-gradient(135deg, #fff8ed, #fef3e0);
+            border: 1.5px solid #f5c96b;
+            border-radius: 16px;
+        }
+        .kp-reco-title {
+            font-size: 1.1rem;
+            font-weight: 800;
+            color: #92400e;
+            margin-bottom: 6px;
+            text-align: center;
+        }
+        .kp-reco-sub {
+            font-size: 0.85rem;
+            color: #a16207;
+            margin-bottom: 16px;
+            line-height: 1.5;
+            text-align: center;
+        }
+        .kp-chip-row {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 10px;
+        }
+        .kp-chip {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            min-width: 260px;
+            max-width: 720px;
+            padding: 14px 22px;
+            background: #ffffff;
+            border: 1.5px solid #f0b429;
+            border-radius: 14px;
+            color: #92400e;
+            cursor: pointer;
+            font-family: inherit;
+            transition: all 0.15s;
+            text-align: center;
+        }
+        .kp-chip:hover {
+            background: #fef3c7;
+            transform: translateY(-1px);
+            box-shadow: 0 6px 16px rgba(240,180,41,0.28);
+        }
+        .kp-chip .chip-kp {
+            font-size: 1.05rem;
+            font-weight: 700;
+            color: #92400e;
+            line-height: 1.4;
+            overflow-wrap: anywhere;
+            word-break: break-word;
+        }
+        .kp-chip .chip-cta {
+            font-size: 0.82rem;
+            color: #b45309;
+            font-weight: 600;
+        }
+        /* 手势图标持续动效：左右往返轻推，连续循环 */
+        .kp-chip .cta-hand {
+            display: inline-block;
+            font-size: 1.8em;
+            margin-right: 10px;
+            vertical-align: middle;
+            animation: hand-tap 1.2s ease-in-out infinite;
+            will-change: transform;
+        }
+        @keyframes hand-tap {
+            0%, 100% { transform: translateX(0); }
+            50%      { transform: translateX(7px); }
+        }
+        /* 文字相对手势下移 3px，视觉中线对齐 */
+        .kp-chip .cta-text {
+            position: relative;
+            top: 3px;
+        }
+        .kp-reco-hint {
+            margin-top: 12px;
+            font-size: 0.82rem;
+            color: #b45309;
+            font-weight: 600;
+        }
+        .kp-reco-reason {
+            margin-top: 16px;
+            background: #f0fdf4;
+            border: 1px solid #bbf7d0;
+            border-left: 3px solid #22c55e;
+            border-radius: 10px;
+            padding: 12px 16px;
+            line-height: 1.7;
+        }
+        .kp-reco-reason .reason-head {
+            font-size: 0.88rem;
+            font-weight: 700;
+            color: #166534;
+            margin-bottom: 6px;
+        }
+        .kp-reco-reason .reason-body {
+            font-size: 0.85rem;
+            color: #166534;
+        }
+        .kp-reco-reason .reason-para {
+            margin-bottom: 8px;
+        }
+        .kp-reco-reason .reason-para:last-child {
+            margin-bottom: 0;
+        }
+        .series-modal {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.5);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+            padding: 20px;
+        }
+        .series-modal.open { display: flex; }
+        .series-modal-dialog {
+            background: #fff;
+            border-radius: 20px;
+            max-width: 600px;
+            width: 100%;
+            max-height: 85vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            box-shadow: 0 24px 60px rgba(0,0,0,0.3);
+        }
+        .series-modal-header {
+            position: relative;
+            padding: 18px 22px;
+            border-bottom: 1px solid #fdebb3;
+            background: #fffbeb;
+        }
+        .series-modal-header h3 {
+            margin: 0;
+            text-align: center;
+            line-height: 1.4;
+            padding: 0 40px;
+        }
+        .series-modal-kp {
+            display: block;
+            font-size: 1.05rem;
+            color: #92400e;
+            font-weight: 800;
+            overflow-wrap: anywhere;
+            word-break: break-word;
+        }
+        .series-modal-sub {
+            display: block;
+            margin-top: 4px;
+            font-size: 0.78rem;
+            color: #a1917c;
+            font-weight: 400;
+        }
+        .series-modal-close {
+            position: absolute;
+            top: 14px;
+            right: 16px;
+            border: none;
+            background: #fdebb3;
+            color: #92400e;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            font-size: 1rem;
+            cursor: pointer;
+            font-weight: 700;
+            line-height: 1;
+        }
+        .series-modal-close:hover { background: #f5c96b; }
+        .series-modal-body {
+            padding: 8px 14px;
+            overflow-y: auto;
+        }
+        .series-outcome {
+            margin: 6px 6px 12px;
+            background: #f0fdf4;
+            border: 1px solid #bbf7d0;
+            border-left: 3px solid #22c55e;
+            border-radius: 10px;
+            padding: 12px 14px;
+            line-height: 1.6;
+        }
+        .series-outcome .series-outcome-head {
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: #166534;
+            margin-bottom: 4px;
+        }
+        .series-outcome .series-outcome-body {
+            font-size: 0.85rem;
+            color: #166534;
+        }
+        .series-title-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 11px 12px;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: background 0.15s;
+            border-bottom: 1px dashed #f5e6c8;
+        }
+        .series-title-item:last-child { border-bottom: none; }
+        .series-title-item:hover { background: #fff7e0; }
+        .series-title-item .idx {
+            flex-shrink: 0;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: #fef3c7;
+            color: #b45309;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.75rem;
+            font-weight: 700;
+        }
+        .series-title-item .t {
+            flex: 1;
+            min-width: 0;
+            font-size: 0.92rem;
+            color: #2c3e50;
+            font-weight: 500;
+            line-height: 1.35;
+        }
+        .series-title-item .tag {
+            flex-shrink: 0;
+            font-size: 0.7rem;
+            color: #16a34a;
+            background: #dcfce7;
+            border-radius: 6px;
+            padding: 2px 7px;
+            font-weight: 700;
+        }
+        .series-title-item .lvl {
+            flex-shrink: 0;
+            font-size: 0.72rem;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 999px;
+            margin-left: 4px;
+            white-space: nowrap;
+        }
+        .series-title-item .lvl-intro { color: #15803d; background: #dcfce7; }
+        .series-title-item .lvl-adv { color: #1d4ed8; background: #dbeafe; }
+        .series-title-item .lvl-prac { color: #c2410c; background: #ffedd5; }
+        .series-title-item .copy-icon { color: #d1a24a; font-size: 0.9rem; flex-shrink: 0; }
+        .series-modal-footer {
+            padding: 16px 22px;
+            border-top: 1px solid #fdebb3;
+            background: #fffbeb;
+            text-align: center;
+        }
+        .series-copy-all {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            width: 100%;
+            padding: 12px;
+            background: linear-gradient(135deg, #16a34a, #15803d);
+            color: #fff;
+            border: none;
+            border-radius: 999px;
+            font-weight: 700;
+            font-size: 1rem;
+            cursor: pointer;
+            margin-bottom: 12px;
+            font-family: inherit;
+            box-shadow: 0 4px 14px rgba(22,163,74,0.35);
+            transition: all 0.15s;
+        }
+        .series-copy-all:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 8px 20px rgba(22,163,74,0.45);
+            filter: brightness(1.06);
+        }
+        .series-copy-all svg {
+            flex: 0 0 auto;
+        }
+        .series-buy-lead {
+            font-weight: 700;
+            font-size: 0.92rem;
+            color: #c2410c;
+        }
+        .series-buy-note {
+            margin-top: 8px;
+            font-size: 0.8rem;
+            color: #a16207;
+        }
+        .copy-toast {
+            position: fixed;
+            left: 50%;
+            bottom: 40px;
+            transform: translateX(-50%) translateY(20px);
+            background: #1f2937;
+            color: #fff;
+            padding: 10px 22px;
+            border-radius: 999px;
+            font-size: 0.9rem;
+            opacity: 0;
+            transition: all 0.25s;
+            pointer-events: none;
+            z-index: 10000;
+            max-width: 86vw;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+        }
+        .copy-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+        h2 { color: #1e3a8a; border-left: 6px solid #f59e0b; padding-left: 15px; margin: 20px 0 15px; }
+        h3 { color: #2c3e50; margin: 20px 0 10px; }
+        h4 { color: #555; margin: 18px 0 8px; font-size: 1.05em; border-left: 3px solid #ccc; padding-left: 10px; }
+        p { margin-bottom: 14px; }
+        ul, ol { margin-bottom:14px; padding-left:1.5em; }
+        li { margin-bottom:6px; }
+        strong { color: #b45f06; }
+        code {
+            background: #fef9c3; color: #92400e; font-family: 'JetBrains Mono', 'Consolas', monospace;
+            padding: 1px 7px; border-radius: 4px; font-size: 0.9em;
+        }
+        pre {
+            background: #2d2f36; color: #f8f8f2; padding: 15px; border-radius: 12px;
+            overflow-x: auto; font-family: 'JetBrains Mono', monospace; margin: 15px 0;
+        }
+        pre code {
+            background: none; color: inherit; padding: 0; border-radius: 0; font-size: inherit;
+        }
+        table {
+            width: 100%; border-collapse: collapse; margin: 15px 0; background: #fefce8;
+        }
+        th, td {
+            border: 1px solid #fcd34d; padding: 10px; text-align: left;
+        }
+        th { background: #fffbeb; }
+        .tip, .warning, .highlight {
+            padding: 12px 18px; border-radius: 16px; margin: 15px 0;
+        }
+        .tip { background: #e0f2fe; border-left: 6px solid #0ea5e9; }
+        .warning { background: #fee2e2; border-left: 6px solid #ef4444; }
+        .highlight { background: #fef9c3; border: 1px solid #facc15; }
+        .experience-tips {
+            list-style: none; padding: 12px 18px; margin: 15px 0;
+            background: #f0fdf4; border-left: 6px solid #22c55e;
+            border-radius: 16px;
+        }
+        .experience-tips li {
+            margin-bottom: 10px; padding-left: 8px;
+        }
+        .experience-tips li:last-child { margin-bottom: 0; }
+        .diagram { text-align: center; margin: 22px 0; overflow-x: auto; }
+        .diagram svg { max-width: 100%; height: auto; }
+        @media (max-width: 860px) {
+            .container { grid-template-columns: 1fr; }
+            .sidebar { border-right: none; border-bottom: 2px solid #fdebb3; }
+            .main-content { padding: 22px 16px; }
+        }
+    </style>
+    <script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+
+<div class="double-border">
+<div class="container">
+    <div class="sidebar">
+        <h3>📚 课程目录</h3>
+        <ul class="chapter-list">
+            <li><a href="01.html">第1章节：异步Web框架演进与FastAPI定位</a></li>
+<li><a href="02.html">第2章节：类型提示与Pydantic模型基础</a></li>
+<li><a href="03.html">第3章节：路径操作装饰器与请求方法</a></li>
+<li><a href="04.html">第4章节：依赖注入机制与生命周期</a></li>
+<li><a href="05.html">第5章节：异步特性与并发处理</a></li>
+<li><a href="06.html">第6章节：OpenAPI规范与自动文档生成</a></li>
+<li><a href="07.html">第7章节：请求体处理与数据校验</a></li>
+<li><a href="08.html">第8章节：响应模型与序列化策略</a></li>
+<li><a href="09.html">第9章节：错误处理与自定义异常</a></li>
+<li><a href="10.html">第10章节：中间件机制与请求拦截</a></li>
+<li><a href="11.html">第11章节：路由与APIRouter模块化</a></li>
+<li><a href="12.html">第12章节：配置管理与环境变量</a></li>
+<li><a href="13.html">第13章节：异步数据库集成SQLAlchemy</a></li>
+<li><a href="14.html" class="active">第14章节：认证与授权方案实现</a></li>
+<li><a href="15.html">第15章节：后台任务与任务队列</a></li>
+<li><a href="16.html">第16章节：WebSocket实时通信</a></li>
+<li><a href="17.html">第17章节：缓存策略与Redis集成</a></li>
+<li><a href="18.html">第18章节：测试驱动开发与pytest</a></li>
+<li><a href="19.html">第19章节：RESTful API设计原则与实现</a></li>
+<li><a href="20.html">第20章节：文件上传与处理优化</a></li>
+<li><a href="21.html">第21章节：日志系统与监控接入</a></li>
+<li><a href="22.html">第22章节：数据库迁移与Alembic实战</a></li>
+<li><a href="23.html">第23章节：异步HTTP客户端与外部API调用</a></li>
+<li><a href="24.html">第24章节：性能调优与并发压力测试</a></li>
+<li><a href="25.html">第25章节：微服务架构与FastAPI服务拆分</a></li>
+<li><a href="26.html">第26章节：Docker容器化部署与编排</a></li>
+<li><a href="27.html">第27章节：CI/CD流水线集成</a></li>
+<li><a href="28.html">第28章节：API网关与限流熔断</a></li>
+<li><a href="29.html">第29章节：安全加固与防护措施</a></li>
+<li><a href="30.html">第30章节：大型项目全流程实践</a></li>
+        </ul>
+    </div>
+    <div class="main-content">
+        <h2>第14章节：认证与授权方案实现</h2>
+        <h3>14.1 OAuth2密码流程</h3>
+<p>咱们这一节聊认证和授权。先别被&quot;OAuth2&quot;这个词吓到，它听起来像个庞然大物，实际上在 FastAPI 里你只需要理解它的一种用法——<strong>密码流程（Password Flow）</strong>，就足够支撑绝大多数前后端分离项目了。</p>
+<p>先理清两个概念，很多同学一开始就混：</p>
+<ul>
+<li><strong>认证（Authentication）</strong>：你是谁？——验证用户名密码。</li>
+<li><strong>授权（Authorization）</strong>：你能干什么？——判断这个用户有没有权限访问某个接口。</li>
+</ul>
+<p>OAuth2 本身是一套授权框架，规范编号是 RFC 6749，感兴趣可以自己去翻。它定义了好几种&quot;流程&quot;（Grant Type），比如授权码流程、客户端凭证流程、密码流程。密码流程是最简单直白的一种：<strong>客户端拿着用户的用户名和密码，直接找认证服务器换令牌</strong>。它适合自家前端调自家后端的场景，不适合第三方应用代用户登录（那种要用授权码流程）。</p>
+<p>在 FastAPI 里，OAuth2 密码流程的落点是一个叫 <code>OAuth2PasswordBearer</code> 的类。它的作用说白了就两件事：</p>
+<ul>
+<li>告诉 FastAPI：&quot;这个接口需要令牌，令牌从请求头的 <code>Authorization: Bearer xxx</code> 里取。&quot;</li>
+<li>顺手在自动生成的 <code>/docs</code> 文档里给你加一个&quot;Authorize&quot;按钮，方便调试。</li>
+</ul>
+<p>写起来是这样的：</p>
+<pre><code class="language-python">from fastapi import FastAPI, Depends
+from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
+
+app = FastAPI()
+
+# tokenUrl 指向你后面要写的登录接口路径
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl=&quot;/auth/token&quot;)
+
+
+@app.post(&quot;/auth/token&quot;)
+async def login(form_data: OAuth2PasswordRequestForm = Depends()):
+    # 这里先返回个假令牌，下一节讲真正的签发
+    return {&quot;access_token&quot;: &quot;fake-token&quot;, &quot;token_type&quot;: &quot;bearer&quot;}</code></pre>
+<p>注意 <code>OAuth2PasswordRequestForm</code> 这个依赖，它强制要求登录接口接收的是 <strong>表单数据</strong>（<code>application/x-www-form-urlencoded</code>），字段名固定为 <code>username</code> 和 <code>password</code>。这是 OAuth2 规范的要求，不是 FastAPI 随便定的。我见过不少同学在这里踩坑：前端用 JSON 发 <code>{&quot;username&quot;: ..., &quot;password&quot;: ...}</code>，结果接口报 422，一脸懵。要么前端改成表单提交，要么你自己定义一个 Pydantic 模型绕开它——但如果你想用 <code>/docs</code> 里的那个 Authorize 按钮，就得老老实实按表单来。</p>
+<div class="tip">提示：<code>tokenUrl</code> 填的是相对路径还是完整 URL 都行，但一定要和你真实的登录路由对上，否则文档里的授权按钮会 404。</div>
+<p>还有一个细节值得说：<code>OAuth2PasswordBearer</code> 默认 <code>auto_error=True</code>，意思是请求头里没带令牌时，它会自动抛 401。如果你想让某些接口&quot;可选登录&quot;（比如游客也能看，登录了看到更多），可以设成 <code>auto_error=False</code>，此时拿到的 <code>token</code> 可能是 <code>None</code>，需要你自己判断。</p>
+<ul>
+<li>密码流程只适合&quot;自家前端 + 自家后端&quot;，别拿它给第三方做单点登录</li>
+<li>登录接口必须是表单格式，字段名 <code>username</code>/<code>password</code> 是规范写死的</li>
+<li>调试阶段多用 <code>/docs</code> 的 Authorize 按钮，能省掉很多手写 curl 的功夫</li>
+</ul>
+<h3>14.2 JWT令牌生成与验证</h3>
+<p>上一节咱们拿到了一个&quot;令牌&quot;的壳子，这一节把它填实。令牌用什么格式？业界最常用的是 <strong>JWT（JSON Web Token）</strong>。你可以把它理解成一张&quot;防伪身份证&quot;：服务器签发时用密钥盖了个章，之后谁拿到都能看内容（它是 Base64 编码的，不是加密！），但只有拿着密钥的服务器能验证这个章是不是真的。</p>
+<p>一个 JWT 长这样，三段用点隔开：<code>header.payload.signature</code>。头部说明签名算法，载荷放业务数据（比如用户 ID、过期时间），签名用于防篡改。<strong>关键认知：载荷里的内容任何人都能解码看到，所以绝对不要往里塞密码、身份证号这类敏感信息。</strong></p>
+<p>在 Python 里生成和验证 JWT，主流库是 <code>python-jose</code> 或 <code>PyJWT</code>。FastAPI 官方文档早年用 <code>python-jose</code>，现在也常推荐 <code>PyJWT</code>，两者 API 大同小异。咱们用 <code>PyJWT</code> 举例，先生成：</p>
+<pre><code class="language-python">import jwt
+from datetime import datetime, timedelta, timezone
+
+SECRET_KEY = &quot;换成足够长的随机字符串&quot;
+ALGORITHM = &quot;HS256&quot;
+
+def create_access_token(user_id: int, expires_minutes: int = 30) -&gt; str:
+    payload = {
+        &quot;sub&quot;: str(user_id),                      # subject，标准字段，放用户标识
+        &quot;exp&quot;: datetime.now(timezone.utc) + timedelta(minutes=expires_minutes),
+        &quot;iat&quot;: datetime.now(timezone.utc),        # 签发时间
+    }
+    return jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)</code></pre>
+<p>这里的 <code>sub</code>、<code>exp</code>、<code>iat</code> 都是 JWT 的<strong>注册声明</strong>（Registered Claims），是规范里预定义好的字段名，建议遵守。<code>exp</code> 是过期时间，验证时会自动检查，过期了直接抛异常。</p>
+<p>验证就一行核心逻辑，但要包上异常处理：</p>
+<pre><code class="language-python">def decode_token(token: str) -&gt; dict | None:
+    try:
+        return jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+    except jwt.ExpiredSignatureError:
+        return None   # 令牌过期
+    except jwt.InvalidTokenError:
+        return None   # 签名不对、格式错误等</code></pre>
+<p>几个必须提醒的坑：</p>
+<ul>
+<li><strong><code>algorithms</code> 参数一定要显式传列表</strong>，别图省事省略。历史上出过著名的&quot;算法混淆攻击&quot;，攻击者把 header 里的算法改成 <code>none</code> 或 RS256，骗过粗心的验证逻辑。显式指定 <code>[&quot;HS256&quot;]</code> 就堵死了这条路。</li>
+<li><strong>密钥要够长够随机</strong>，别写 <code>&quot;secret&quot;</code> 上生产。可以用 <code>openssl rand -hex 32</code> 生成一个，放进环境变量。</li>
+<li><strong>过期时间别设太长</strong>。访问令牌一般 15~60 分钟，配合刷新令牌（refresh token）用。我见过把过期设成 7 天的，令牌一旦泄露，攻击窗口大得吓人。</li>
+<li><strong>HS256 是对称算法</strong>，签发和验证用同一个密钥，适合单体服务。如果你的验证方是多个独立服务、不方便共享密钥，才考虑 RS256 这种非对称算法——但那是进阶话题，先别急着上。</li>
+</ul>
+<div class="warning">警告：JWT 的载荷是明文可解码的。用 <code>jwt.decode(..., options={&quot;verify_signature&quot;: False})</code> 能直接看到内容，所以永远不要把敏感数据写进 payload。</div>
+<h3>14.3 依赖注入获取当前用户</h3>
+<p>令牌验证完了，接下来最关键的一步：<strong>怎么让每个需要登录的接口都能方便地拿到&quot;当前用户&quot;</strong>。这就是依赖注入大显身手的地方。</p>
+<p>咱们的思路是写一个依赖函数 <code>get_current_user</code>，它从请求里取令牌、解码、查用户，然后把用户对象交给接口。任何接口只要声明 <code>Depends(get_current_user)</code>，就自动获得了&quot;必须登录&quot;的保护。</p>
+<pre><code class="language-python">from fastapi import Depends, HTTPException, status
+
+async def get_current_user(token: str = Depends(oauth2_scheme)) -&gt; User:
+    payload = decode_token(token)
+    if payload is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=&quot;令牌无效或已过期&quot;,
+            headers={&quot;WWW-Authenticate&quot;: &quot;Bearer&quot;},
+        )
+    user = await get_user_by_id(int(payload[&quot;sub&quot;]))
+    if user is None:
+        raise HTTPException(status_code=401, detail=&quot;用户不存在&quot;)
+    return user
+
+
+@app.get(&quot;/users/me&quot;)
+async def read_me(current_user: User = Depends(get_current_user)):
+    return current_user</code></pre>
+<p>注意 <code>headers={&quot;WWW-Authenticate&quot;: &quot;Bearer&quot;}</code> 这一行，看着不起眼，但它是 401 响应的规范要求，有些客户端和网关会依赖这个头。加上它，专业度立刻不一样。</p>
+<p>这个依赖是<strong>可复用、可组合</strong>的。比如你想做角色权限控制，可以在它基础上再包一层：</p>
+<pre><code class="language-python">def require_admin(current_user: User = Depends(get_current_user)) -&gt; User:
+    if current_user.role != &quot;admin&quot;:
+        raise HTTPException(status_code=403, detail=&quot;需要管理员权限&quot;)
+    return current_user
+
+@app.delete(&quot;/users/{uid}&quot;)
+async def delete_user(uid: int, _: User = Depends(require_admin)):
+    ...</code></pre>
+<p>看到没？依赖套依赖，权限逻辑像积木一样拼起来，业务接口里干干净净，一行鉴权代码都不用写。这就是 FastAPI 依赖注入最爽的地方。</p>
+<p>下面这张图帮你把整条链路串起来：</p>
+<div class="diagram">
+<svg viewBox="0 0 800 260" xmlns="http://www.w3.org/2000/svg">
+  <rect x="20" y="20" width="760" height="220" rx="12" fill="#F0F7FF" stroke="#4A90D9" stroke-width="2"/>
+  <text x="400" y="52" text-anchor="middle" fill="#1A3A5C" font-size="18" font-weight="bold">认证请求链路</text>
+  <rect x="40" y="80" width="150" height="70" rx="8" fill="#E8F4E8" stroke="#2E7D32" stroke-width="1.5"/>
+  <text x="115" y="110" text-anchor="middle" fill="#2E7D32" font-size="15" font-weight="bold">客户端</text>
+  <text x="115" y="132" text-anchor="middle" fill="#2E7D32" font-size="11">带 Bearer 令牌</text>
+  <rect x="230" y="80" width="150" height="70" rx="8" fill="#FFF3E0" stroke="#EF6C00" stroke-width="1.5"/>
+  <text x="305" y="110" text-anchor="middle" fill="#EF6C00" font-size="15" font-weight="bold">登录接口</text>
+  <text x="305" y="132" text-anchor="middle" fill="#EF6C00" font-size="11">签发 JWT</text>
+  <rect x="420" y="80" width="150" height="70" rx="8" fill="#F3E5F5" stroke="#7B1FA2" stroke-width="1.5"/>
+  <text x="495" y="110" text-anchor="middle" fill="#7B1FA2" font-size="15" font-weight="bold">依赖验证</text>
+  <text x="495" y="132" text-anchor="middle" fill="#7B1FA2" font-size="11">解码+查用户</text>
+  <rect x="610" y="80" width="150" height="70" rx="8" fill="#E3F2FD" stroke="#1565C0" stroke-width="1.5"/>
+  <text x="685" y="110" text-anchor="middle" fill="#1565C0" font-size="15" font-weight="bold">业务接口</text>
+  <text x="685" y="132" text-anchor="middle" fill="#1565C0" font-size="11">拿到当前用户</text>
+  <line x1="190" y1="115" x2="230" y2="115" stroke="#888" stroke-width="1.5"/>
+  <line x1="380" y1="115" x2="420" y2="115" stroke="#888" stroke-width="1.5"/>
+  <line x1="570" y1="115" x2="610" y2="115" stroke="#888" stroke-width="1.5"/>
+  <text x="400" y="200" text-anchor="middle" fill="#555" font-size="12">令牌从请求头传入 → 依赖解码校验 → 用户对象注入接口</text>
+</svg>
+</div>
+<p>最后分享几条实战经验：</p>
+<ul>
+<li><strong>查用户的数据库操作别放在每次请求的同步代码里</strong>，用 <code>async</code> 函数 + 异步驱动，否则高并发下会拖慢整个事件循环。</li>
+<li><strong><code>get_current_user</code> 里别做重活</strong>，它每个请求都跑一遍，只做解码和必要的用户查询，权限细判放业务层。</li>
+<li><strong>测试时可以用依赖覆盖</strong>：<code>app.dependency_overrides[get_current_user] = lambda: fake_user</code>，这样写单测就不用真造令牌了，非常省事。</li>
+<li><strong>401 和 403 别混用</strong>：没登录/令牌无效用 401，登录了但没权限用 403，语义要分清。</li>
+</ul>
+<p>到这儿，认证这条链路就闭环了：密码流程拿令牌 → JWT 签发与验证 → 依赖注入把用户送到接口手上。整套东西不复杂，但每一环的细节都值得你动手敲一遍，坑踩过了才记得牢。</p>
+        <div class="highlight"><p><strong>本章节小结：</strong>- <strong>401 和 403 别混用</strong>：没登录/令牌无效用 401，登录了但没权限用 403，语义要分清。到这儿，认证这条链路就闭环了：密码流程拿令牌 → JWT 签发与验证 → 依赖注入把用户送到接口手上。整套东西不复杂，但每一环的细节都值得你动手敲一遍，坑踩过了才记得牢。</p></div>
+        <div class="kp-reco">
+        <div class="kp-reco-title">📚 本章节相关系列课推荐</div>
+        <div class="kp-chip-row">
+            <button type="button" class="kp-chip" data-idx="0"><span class="chip-kp">《FastAPI认证授权体系设计与实现全攻略》</span><span class="chip-cta"><span class="cta-hand">👉</span><span class="cta-text">点击查看系列课的20门课程标题</span></span></button>
+        </div>
+        <div class="kp-reco-reason"><div class="reason-head">💡 本系列课推荐理由</div><div class="reason-body"><div class="reason-para">本章带你实现了OAuth2密码流程和JWT令牌的基础集成，但真正落地时，令牌安全、多角色权限、刷新机制等痛点仍会让你举步维艰。</div><div class="reason-para">这套系列课从认证架构设计到生产级安全加固，层层递进，帮你构建可扩展、高安全的认证授权体系。学完你将从能跑通Demo，进阶到能独立设计并交付企业级API安全方案，从容应对真实项目中的认证挑战。</div></div></div>
+    </div>
+<div class="series-modal" id="series-modal">
+    <div class="series-modal-dialog">
+        <div class="series-modal-header">
+            <h3 id="series-modal-title">系列课目录</h3>
+            <button type="button" class="series-modal-close" id="series-modal-close">✕</button>
+        </div>
+        <div class="series-modal-body" id="series-modal-body"></div>
+        <div class="series-modal-footer">
+            <button type="button" class="series-copy-all" id="series-copy-all"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path></svg>点击一键复制系列课全部标题</button>
+            <div class="series-buy-lead">将系列课标题发给我们，购买相应系列课</div>
+            <div class="series-buy-note">系列课原价198元（9.9元×20门=198元），打包5折购买，仅售 99元（立省一半）</div>
+        </div>
+    </div>
+</div>
+<div class="copy-toast" id="copy-toast"></div>
+<script type="application/json" id="series-reco-data">[{"kp": "FastAPI认证授权体系设计与实现全攻略", "industry": "", "titles": ["FastAPI认证授权体系从零开始轻松入门", "OAuth2密码流程快速上手", "JWT令牌生成与验证零基础入门", "依赖注入获取当前用户快速入门", "FastAPI安全认证核心组件轻松上手", "认证授权流程与API保护零基础上手", "OAuth2密码流程核心解析", "JWT令牌生成与验证机制精讲", "依赖注入获取当前用户深度解析", "JWT签名算法与密钥管理全面详解", "令牌刷新与撤销机制深度剖析", "角色权限与作用域控制核心剖析", "认证授权性能优化与缓存策略从入门到精通", "JWT令牌泄露与篡改排查实战", "多角色权限冲突诊断与修复案例实战", "令牌过期与刷新异常分析专项实战", "OAuth2流程常见错误排查实战详解", "依赖注入用户获取失败避坑全流程实战", "认证授权系统综合实战项目实战", "端到端安全防护与部署一体化实战演练"], "levels": ["入门", "入门", "入门", "入门", "入门", "入门", "进阶", "进阶", "进阶", "进阶", "进阶", "进阶", "进阶", "实战", "实战", "实战", "实战", "实战", "实战", "实战"], "outcome": "学完能够独立设计并实现基于OAuth2和JWT的认证授权系统，掌握令牌安全加固、多角色权限控制、刷新机制、依赖注入用户管理以及生产环境部署与调试。", "course": "Web框架FastAPI核心概念通识", "lesson": 14}]</script>
+<script>(function(){
+  var dataEl = document.getElementById('series-reco-data');
+  var reco = [];
+  try { reco = JSON.parse(dataEl.textContent); } catch (e) { reco = []; }
+  var modal = document.getElementById('series-modal');
+  var titleEl = document.getElementById('series-modal-title');
+  var bodyEl = document.getElementById('series-modal-body');
+  var copyAllBtn = document.getElementById('series-copy-all');
+  var toast = document.getElementById('copy-toast');
+  if (!modal) return;
+  var currentIdx = null;
+  function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  function openModal(){ modal.classList.add('open'); document.body.style.overflow = 'hidden'; }
+  function closeModal(){ modal.classList.remove('open'); document.body.style.overflow = ''; }
+  function openKp(i){
+    if (!reco[i]) return;
+    currentIdx = i;
+    var entry = reco[i];
+    var srcTxt = '';
+    if (entry.course) {
+      srcTxt = '课程来源：《' + esc(entry.course) + '》'
+             + (entry.lesson ? ('第' + entry.lesson + '章节') : '');
+    }
+    titleEl.innerHTML = '<span class="series-modal-kp">' + esc(entry.kp) + '</span>'
+                      + '<span class="series-modal-sub">' + srcTxt + '</span>';
+    var items = '';
+    if (entry.outcome) {
+      items += '<div class="series-outcome">'
+             + '<div class="series-outcome-head">🎯 本系列课学习收获</div>'
+             + '<div class="series-outcome-body">' + esc(entry.outcome) + '</div>'
+             + '</div>';
+    }
+    for (var j = 0; j < entry.titles.length; j++) {
+      var lvl = (entry.levels && entry.levels[j]) ? entry.levels[j] : '';
+      var lvlCls = lvl === '入门' ? 'lvl-intro' : (lvl === '进阶' ? 'lvl-adv' : (lvl === '实战' ? 'lvl-prac' : ''));
+      items += '<div class="series-title-item"><span class="idx">' + (j+1) + '</span>'
+             + '<span class="t">' + esc(entry.titles[j]) + '</span>'
+             + (lvlCls ? '<span class="lvl ' + lvlCls + '">' + esc(lvl) + '</span>' : '')
+             + '</div>';
+    }
+    bodyEl.innerHTML = items;
+    openModal();
+  }
+  document.querySelectorAll('.kp-chip').forEach(function(c){
+    c.addEventListener('click', function(){ openKp(parseInt(c.getAttribute('data-idx'), 10)); });
+  });
+  var closeBtn = document.getElementById('series-modal-close');
+  if (closeBtn) closeBtn.addEventListener('click', closeModal);
+  modal.addEventListener('click', function(e){ if (e.target === modal) closeModal(); });
+  document.addEventListener('keydown', function(e){ if (e.key === 'Escape') closeModal(); });
+  var toastTimer = null;
+  function showToast(msg){
+    toast.textContent = msg;
+    toast.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ toast.classList.remove('show'); }, 2400);
+  }
+  function copyText(text){
+    var n = text.split('\n').filter(function(l){ return l && l.indexOf('课程来源：') !== 0; }).length;
+    function fallback(){
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.top = '0';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+      showToast(ok ? '已复制 ' + n + ' 门课程标题' : '复制失败，请长按手动复制');
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function(){ showToast('已复制 ' + n + ' 门课程标题'); }).catch(fallback);
+    } else {
+      fallback();
+    }
+  }
+  if (copyAllBtn) copyAllBtn.addEventListener('click', function(){
+    if (currentIdx == null || !reco[currentIdx]) return;
+    var entry = reco[currentIdx];
+    // 行业领域前缀随标题回流，让后续生成目录/内容时能锁定行业、不偏离
+    var kpLabel = entry.industry ? (entry.industry + '：' + entry.kp) : entry.kp;
+    var lines = [];
+    // 首行「来源课程」标识：顾客发回来时即使被平台截断，也能定位到哪门课第几章
+    if (entry.course) {
+      lines.push('课程来源：《' + entry.course + '》' + (entry.lesson ? ('第' + entry.lesson + '章节') : ''));
+    }
+    for (var j = 0; j < entry.titles.length; j++) {
+      var lvl = (entry.levels && entry.levels[j]) ? entry.levels[j] : '';
+      lines.push('【' + kpLabel + '】【' + lvl + '】 ' + entry.titles[j]);
+    }
+    copyText(lines.join('\n'));
+  });
+})();</script>
+        <div class="footer-nav"> <a href="13.html">← 上一章节</a> <a href="index.html">📖 返回目录</a> <a href="15.html">下一章节 →</a> </div>
+        <div class="wechat-cta"><a href="https://docs.qq.com/doc/DUHdQUWdOdXJEQkJr" target="_blank">👉点击链接，挑选贴合自身需求课程</a></div>
+    </div>
+</div>
+</div>
+</body>
+</html>
